@@ -116,3 +116,4 @@ footer{border-top:1px solid var(--line);margin-top:64px;padding-block:24px;font-
 }
 .key i{display:inline-block;width:11px;height:11px;margin:0 6px 0 14px;vertical-align:-1px}
 @media (max-width:1340px){nav{gap:15px}nav a{font-size:14px}}
+.sub{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}

@@ -78,7 +78,7 @@
   <section class="panel" id="states">
     <h2>By state</h2>
     <p id="mapnote">Click a state to filter.</p>
-    <div class="row"><div class="seg" role="group" aria-label="Map shows" data-k="map"><button data-v="notices">Layoff notices</button><button data-v="postings">Job postings</button></div></div>
+    <div class="row"><div class="seg" role="group" aria-label="Map shows" data-k="map"><button data-v="notices">Layoff notices</button><button data-v="percap">Per 100,000 residents</button><button data-v="pergdp">Per $bn of GDP</button><button data-v="ratio">Layoffs ÷ postings</button><button data-v="postings">Job postings</button></div></div>
     <div class="plot" id="pMap"></div>
   </section>
   <section class="panel" id="companies">
@@ -96,6 +96,7 @@
   <div class="row">
     <label class="lab">Layoffs or hiring<select id="pairA"></select></label>
     <label class="lab">Against<select id="pairB"></select></label>
+    <div class="seg" role="group" aria-label="How to compare" data-k="pairView"><button data-v="lines">Side by side</button><button data-v="ratio">One divided by the other</button></div>
   </div>
   <div class="plot" id="pPair" style="height:400px"></div>
   <p class="note" id="pairnote"></p>
@@ -123,7 +124,7 @@
   <div class="plot" id="pFil" style="height:420px"></div>
   <p class="note" id="filnote"></p>
   <h3 id="filcmptitle">Every sector side by side</h3>
-  <div class="row"><label class="lab">Measure<select id="filvar"></select></label></div>
+  <div class="row"><label class="lab">Measure<select id="filvar"></select></label><div class="seg" role="group" aria-label="Scale" data-k="filScale"><button data-v="log">Log</button><button data-v="linear">Linear</button></div></div>
   <div class="plot" id="pFilCmp" style="height:400px"></div>
   <h3>Which money measures move with layoffs</h3>
   <div class="row"><div class="seg" role="group" aria-label="Timing" data-k="filLag"><button data-v="0">Same year</button><button data-v="1">Money moved the year before</button></div></div>
@@ -132,6 +133,26 @@
 </section>
 
 <h2 class="section">Hiring and roles</h2>
+
+<section class="panel" id="regime" hidden>
+  <h2>Pivot or pullback?</h2>
+  <p>Layoffs can come from falling demand, from money getting tight, or from companies moving their spending somewhere else, as many have towards AI. Three checks help tell these apart: is hiring still going on, are sales still growing, and is investment still growing?</p>
+  <h3>Layoffs against the hiring and money around them</h3>
+  <div class="row"><label class="lab">Measure layoffs against<select id="loadden"></select></label></div>
+  <div class="plot" id="pLoad" style="height:400px"></div>
+  <p class="note" id="loadnote"></p>
+  <div id="regfil" class="sub">
+    <h3 id="quadtitle">Each year by sales and investment</h3>
+    <div class="row"><label class="lab"><span id="reglab">Sector</span><select id="regsel"></select></label></div>
+    <p>One bubble for each year, sized by the workers given notice. Right means the companies' revenue grew, up means their capital spending grew. Gold bubbles are heavy layoff years with both still growing.</p>
+    <div class="plot" id="pQuad" style="height:460px"></div>
+    <p class="note" id="regnote"></p>
+    <h3>Every group, year by year</h3>
+    <div class="plot" id="pStrip" style="height:340px"></div>
+    <p class="key" id="stripkey"></p>
+    <p class="note">A year counts as heavy when a group's notices are at or above its own middle year. Growth compares only companies that reported in both years. Revenue is not adjusted for inflation, so small rises can be falls in real terms. For banks and insurers capital spending is a small part of the picture, so revenue is the better guide. Hiring is for the whole information or finance industry, not these companies alone.</p>
+  </div>
+</section>
 
 <section class="panel" id="hiring">
   <h2>Job postings by type of role</h2>
@@ -151,11 +172,19 @@
 
 <section class="panel" id="cube">
   <h2>Space-time cube</h2>
-  <p>The map lies flat and time rises through it. Each bubble is one state in one year, sized by workers and coloured by sector. The map underneath shows how each state voted for president at the year in view, so it changes as the player moves. Drag to turn it, scroll to zoom.</p>
-  <div class="row"><div class="seg" role="group" aria-label="Map colours" data-k="floor"><button data-v="party">Presidential vote</button><button data-v="plain">Plain map</button></div></div>
+  <p>The map lies flat and time rises through it. Each bubble is one state in one year, sized by workers and coloured by sector. The map underneath can show how each state voted for president, its population or its GDP at the year in view, so it changes as the player moves. Hover a state's dot for its figures. Drag to turn it, scroll to zoom.</p>
+  <div class="row"><div class="seg" role="group" aria-label="Map colours" data-k="floor"><button data-v="party">Presidential vote</button><button data-v="pop">Population</button><button data-v="gdp">GDP</button><button data-v="plain">Plain map</button></div></div>
   <div class="plot" id="pCube" style="height:660px"></div>
   <p class="key" id="cubekey"></p>
   <p class="note">The vote colours are there for context. Nothing on this page tests whether a state's politics has any bearing on its layoffs.</p>
+</section>
+
+<section class="panel" id="prism">
+  <h2>The map as a landscape</h2>
+  <p>The geographic view of the surface below: the states themselves rise and fall with the workers given notice, and follow the player. Drag to turn it, scroll to zoom.</p>
+  <div class="row"><div class="seg" role="group" aria-label="Height shows" data-k="prismBy"><button data-v="workers">Workers</button><button data-v="percap">Per 100,000 residents</button><button data-v="pergdp">Per $bn of GDP</button></div></div>
+  <div class="plot" id="pPrism" style="height:540px"></div>
+  <p class="note" id="prismnote"></p>
 </section>
 
 <section class="panel" id="shapes">
@@ -202,7 +231,7 @@
     <li>Hiring, market and filings figures are for whole industries or whole companies, not only the sites in the notices.</li>
     <li>The cube's map colours show which party's candidate won each state in the latest presidential election up to the year in view. Maine and Nebraska split their electors; the statewide winner is shown.</li>
   </ul>
-  <p id="credits">Notices: <a href="https://github.com/kadoa-org/layoffs-tracker" target="_blank" rel="noopener">Kadoa US Layoffs Tracker</a> (MIT), collected from state websites. Job postings: <a href="https://github.com/hiring-lab/job_postings_tracker" target="_blank" rel="noopener">Indeed Hiring Lab</a> (CC BY 4.0). Markets, credit, jobs and the hiring survey: <a href="https://fred.stlouisfed.org/" target="_blank" rel="noopener">FRED</a>, Federal Reserve Bank of St. Louis, with the US Bureau of Labor Statistics. S&amp;P 500: Robert Shiller. Company figures: SEC EDGAR. Presidential results by state: <a href="https://electionlab.mit.edu/data" target="_blank" rel="noopener">MIT Election Data and Science Lab</a> for 1988 to 2020, and <a href="https://github.com/tonmcg/US_County_Level_Election_Results_08-24" target="_blank" rel="noopener">county returns collected by Tony McGovern</a> for 2024. Music: Skrillex, Summit (feat. Ellie Goulding), SHEXPIR remix; SHEXPIR, ID 4.</p>
+  <p id="credits">Notices: <a href="https://github.com/kadoa-org/layoffs-tracker" target="_blank" rel="noopener">Kadoa US Layoffs Tracker</a> (MIT), collected from state websites. Job postings: <a href="https://github.com/hiring-lab/job_postings_tracker" target="_blank" rel="noopener">Indeed Hiring Lab</a> (CC BY 4.0). Markets, credit, jobs and the hiring survey: <a href="https://fred.stlouisfed.org/" target="_blank" rel="noopener">FRED</a>, Federal Reserve Bank of St. Louis, with the US Bureau of Labor Statistics. S&amp;P 500: Robert Shiller. Company figures: SEC EDGAR. State population and GDP: US Census Bureau and Bureau of Economic Analysis, through FRED. Presidential results by state: <a href="https://electionlab.mit.edu/data" target="_blank" rel="noopener">MIT Election Data and Science Lab</a> for 1988 to 2020, and <a href="https://github.com/tonmcg/US_County_Level_Election_Results_08-24" target="_blank" rel="noopener">county returns collected by Tony McGovern</a> for 2024. Music: Skrillex, Summit (feat. Ellie Goulding), SHEXPIR remix; SHEXPIR, ID 4.</p>
   <details><summary>Official notice page for every state</summary><div class="scroll" style="margin-top:12px"><table><thead><tr><th>State</th><th>Status</th><th>Records from</th><th>Latest notice</th><th>Official page</th></tr></thead><tbody id="srows"></tbody></table></div></details>
 </section>
 

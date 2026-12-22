@@ -26,8 +26,8 @@ const DIVERGE = [[0, '#e0575b'], [0.25, '#7a3440'], [0.5, '#121831'], [0.75, '#4
 const HEAT = [[0, '#1b2450'], [0.5, '#5468d6'], [0.8, '#b9a36e'], [1, '#ffe0a0']];
 
 const DEF = { group: 'Tech', sector: '', state: '', company: '', from: 1988, to: 2026, gran: 'year', like: 'all', ix: 'linear', map: 'notices', mx: 'markets', view: 'surface', playMode: 'year', speed: '2.5', floor: 'party' };
-const S = { ...DEF, cluster: null, pairA: 'N:Tech', pairB: 'NASDAQCOM', pairAuto: true, dimA: 'Year', dimB: 'Sector', filco: '', filBy: 'sector', filKey: '', filUnit: 'usd', filVar: 'capex', filLag: '0' };
-let D = [], ST = [], COV = {}, ASOF = '', Y0 = 1988, Y1 = 2026, END = 0, shown = 50, HIRE = null, MK = null, CL = null, PRES = null;
+const S = { ...DEF, cluster: null, pairA: 'N:Tech', pairB: 'NASDAQCOM', pairAuto: true, dimA: 'Year', dimB: 'Sector', filco: '', filBy: 'sector', filKey: '', filUnit: 'usd', filVar: 'capex', filLag: '0', loadDen: 'POST', pairView: 'lines', filScale: 'log', prismBy: 'workers' };
+let D = [], ST = [], COV = {}, ASOF = '', Y0 = 1988, Y1 = 2026, END = 0, shown = 50, HIRE = null, MK = null, CL = null, PRES = null, SY = null;
 let REC = [['1990-08', '1991-03'], ['2001-04', '2001-11'], ['2008-01', '2009-06'], ['2020-03', '2020-04']];
 const SER = new Map(), RAW = new Map(), FIL = new Map(), P = { on: false, raf: 0, reveal: false, m: 0, f: 0, last: 0 };
 
@@ -141,6 +141,26 @@ function buildSeries() {
   }
 }
 
+/* ---------- state population and GDP ---------- */
+/* Residents (thousands) or GDP ($m) of a state in a year. The latest figure stands in for later years. */
+const stateFig = (code, key, year) => { const a = SY && SY.get(code) && SY.get(code)[key]; return !a || year < a[0] ? null : a[1][Math.min(a[1].length - 1, year - a[0])]; };
+const people = k => k == null ? 'no figure' : k >= 1000 ? (k / 1000).toFixed(1) + 'm' : Math.round(k) + 'k';
+const dollars = m => m == null ? 'no figure' : m >= 1e6 ? '$' + (m / 1e6).toFixed(2) + 'tn' : '$' + Math.round(m / 1000) + 'bn';
+/* Workers turned into a rate: for every 100,000 residents, or for every $bn of GDP, at the last year in view. */
+const RATE = { percap: ['for every 100,000 residents', (w, c, y) => { const p = stateFig(c, 'pop', y); return p ? w / p * 100 : null; }], pergdp: ['for every $bn of GDP', (w, c, y) => { const g = stateFig(c, 'gdp', y); return g ? w / g * 1000 : null; }] };
+const baseHit = r => inGroup(r) && (!S.sector || r.g === S.sector) && (!S.company || r.c === S.company);
+/* The highest rate any state reaches in any year (or over all years), so scales can hold still while the player runs. */
+function ratePeak(kind) {
+  const m = by(D.filter(baseHit), r => S.playMode === 'year' ? r.s + '|' + r.y : r.s + '|' + Y1); let top = 0;
+  for (const [k, w] of m) { const [c, y] = k.split('|'), v = RATE[kind][1](w, c, +y); if (v > top) top = v; }
+  return top || 1;
+}
+/* Layoffs for the hiring on offer: workers given notice in a year for every 100,000 residents, divided by the state's
+   job postings index for that year (February 2020 = 1). The same layoffs count for more where postings have dried up. */
+const postIdx = (code, year) => { const h = HIRE && HIRE.states.get(code); return h && h.yr ? h.yr[year] : null; };
+const squeeze = (w, code, year) => { const p = stateFig(code, 'pop', year), q = postIdx(code, year); return p && q ? w / p * 100 / (q / 100) : null; };
+const rateText = v => v == null ? 'no figure' : v >= 100 ? fmt(v) : v >= 10 ? v.toFixed(0) : v.toFixed(1);
+
 /* ---------- charts ---------- */
 function stats(R) {
   const A = D.filter(r => hit(r, 'year')), back = n => (+ASOF.slice(0, 4) - n) + ASOF.slice(4);
@@ -214,6 +234,24 @@ function pMap() {
     return;
   }
   const m = by(D.filter(r => hit(r, 'state')), r => r.s), z = L.map(s => m.get(s.code) || 0);
+  if (S.map === 'ratio' && SY && HIRE) {
+    const Y = S.to, yw = by(D.filter(r => baseHit(r) && r.y >= 2020), r => r.s + '|' + r.y), v = L.map(s => squeeze(yw.get(s.code + '|' + Y) || 0, s.code, Y));
+    let peak = Math.max(1e-9, ...v.filter(x => x != null));
+    if (cutAt() != null) for (const [k, w] of yw) { const [c, y] = k.split('|'), x = squeeze(w, c, +y); if (x > peak) peak = x; }
+    $('mapnote').textContent = Y < 2020 ? 'Job postings by state begin in 2020, so this layer is blank before then.' : `Workers given notice in ${Y} for every 100,000 residents, divided by the state's job postings for ${Y} (February 2020 = 1). The same layoffs count for more where postings have dried up, and for less where employers are still advertising. Postings are for all kinds of work. Click a state to filter.`;
+    plot('pMap', [{ type: 'choropleth', locationmode: 'USA-states', locations: L.map(s => s.code), z: v, text: L.map((s, i) => `${esc(s.name)}, ${Y}: ${rateText(v[i])}<br>${fmt(yw.get(s.code + '|' + Y) || 0)} workers given notice, population ${people(stateFig(s.code, 'pop', Y))}<br>job postings ${postIdx(s.code, Y) == null ? 'no figure' : postIdx(s.code, Y).toFixed(0) + ' (Feb 2020 = 100)'}`), hovertemplate: '%{text}<extra></extra>',
+      colorscale: [[0, '#121831'], [.3, '#33428f'], [.65, '#d98a6a'], [1, '#f1d28c']], zmin: 0, zmax: peak, colorbar: { orientation: 'h', y: -.08, thickness: 8, len: .8, outlinewidth: 0 }, marker: edge }],
+    LAY({ margin: { l: 0, r: 0, t: 0, b: 30 }, dragmode: false, geo }), click);
+    return;
+  }
+  if (RATE[S.map] && SY) {
+    const [words, rate] = RATE[S.map], v = L.map((s, i) => rate(z[i], s.code, S.to)), peak = cutAt() != null ? ratePeak(S.map) : Math.max(1e-9, ...v.filter(x => x != null));
+    $('mapnote').textContent = `Workers given notice ${words}, using each state's ${S.map === 'percap' ? 'population' : 'GDP'} in ${S.to}.${S.map === 'pergdp' && S.to < 1997 ? ' State GDP on today\u2019s definitions begins in 1997, so earlier years are blank.' : ''} Click a state to filter.`;
+    plot('pMap', [{ type: 'choropleth', locationmode: 'USA-states', locations: L.map(s => s.code), z: v, text: L.map((s, i) => `${esc(s.name)}: ${rateText(v[i])} ${words}<br>${fmt(z[i])} workers, population ${people(stateFig(s.code, 'pop', S.to))}, GDP ${dollars(stateFig(s.code, 'gdp', S.to))}`), hovertemplate: '%{text}<extra></extra>',
+      colorscale: [[0, '#121831'], [.3, '#33428f'], [.65, '#7d92ff'], [1, '#f1d28c']], zmin: 0, zmax: peak, colorbar: { orientation: 'h', y: -.08, thickness: 8, len: .8, outlinewidth: 0 }, marker: edge }],
+    LAY({ margin: { l: 0, r: 0, t: 0, b: 30 }, dragmode: false, geo }), click);
+    return;
+  }
   $('mapnote').textContent = 'Workers in notices by state. Click a state to filter.';
   plot('pMap', [{ type: 'choropleth', locationmode: 'USA-states', locations: L.map(s => s.code), z: z.map(v => Math.log10(v + 1)), text: L.map((s, i) => esc(s.name) + ': ' + fmt(z[i]) + ' workers'), hovertemplate: '%{text}<extra></extra>',
     colorscale: [[0, '#121831'], [.45, '#33428f'], [.75, '#7d92ff'], [1, '#f1d28c']], zmin: 0, zmax: 5.3, colorbar: { orientation: 'h', y: -.08, thickness: 8, len: .8, tickvals: [1, 2, 3, 4, 5], ticktext: ['10', '100', '1,000', '10,000', '100,000'], outlinewidth: 0 }, marker: edge }],
@@ -235,9 +273,32 @@ function pairOptions() {
   const opts = list => list.map(g => { const o = [...SER.values()].filter(s => s.group === g); return o.length ? `<optgroup label="${g}">${o.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</optgroup>` : ''; }).join('');
   $('pairA').innerHTML = opts(PAIR_A); $('pairB').innerHTML = opts(PAIR_B);
 }
+/* Dividing by something at or near zero gives readings that mean nothing, so anything under a tenth of the divisor's usual level is left out. */
+const nearZero = B => { const v = B.v.filter(x => x != null && x > 0).sort((a, b) => a - b); return v.length ? v[v.length >> 1] * .1 : 0; };
+/* The first measure divided by the second, with its own average set to 100. */
+function pairRatio(A, B) {
+  const x = [], y = [], i0 = Math.max(A.i0, B.i0, mi('1989-01'));
+  const floor = nearZero(B);
+  for (let i = i0; i <= END; i++) { const a = at(A, i), b = at(B, i); x.push(im(i) + '-01'); y.push(a == null || b == null || a < 0 || b <= floor ? null : a / b); }
+  const ok = y.filter(v => v != null), mean = ok.reduce((t, v) => t + v, 0) / (ok.length || 1), from = y.findIndex(v => v != null);
+  let to = y.length - 1; while (to > from && y[to] == null) to--;
+  return { x, y: y.map(v => v == null || !mean ? null : v / mean * 100), n: ok.length, i0, gaps: from < 0 ? 0 : y.slice(from, to + 1).filter(v => v == null).length, crosses: B.v.some(v => v != null && v < 0) };
+}
 function pPair() {
   const A = SER.get(S.pairA), B = SER.get(S.pairB);
   if (!A || !B) return;
+  if (S.pairView === 'ratio') {
+    const R = pairRatio(A, B), a = A.name.split(',')[0], b = B.name.split(',')[0];
+    if (R.n < 24 || R.crosses || R.gaps > R.n / 4) { $('pairnote').textContent = `${b} is at or near zero too often to divide by, so the result would mean nothing. Try share prices, jobs, hires, bank loans or money supply.`; return message('pPair', 'These two cannot be divided'); }
+    const start = im(R.i0 + R.y.findIndex(v => v != null)), c = cutAt(), end = c == null ? R.y.length - 1 : Math.min(R.y.length - 1, c - R.i0);
+    let last = end; while (last >= 0 && R.y[last] == null) last--;
+    let hi = -1; R.y.forEach((v, k) => { if (v != null && k <= end && (hi < 0 || v > R.y[hi])) hi = k; });
+    plot('pPair', reveal([{ x: R.x, y: R.y, name: `${a} ÷ ${b}`, mode: 'lines', line: { color: '#f1d28c', width: 2.2 }, fill: 'tozeroy', fillcolor: 'rgba(241,210,140,.06)', hovertemplate: '%{y:.0f}' }]),
+      LAY({ hovermode: 'x unified', showlegend: false, shapes: [...bands(start), { type: 'line', xref: 'paper', x0: 0, x1: 1, yref: 'y', y0: 100, y1: 100, line: { color: '#969fc4', width: 1, dash: 'dot' } }], margin: { l: 54, r: 14, t: 14, b: 36 },
+        xaxis: AX({ type: 'date', hoverformat: '%b %Y', range: [start + '-01', ASOF] }), yaxis: AX({ title: { text: 'Own average = 100' }, fixedrange: true, rangemode: 'tozero' }) }));
+    $('pairnote').textContent = last < 0 ? 'Nothing to show yet at this point in time.' : `${a} divided by ${b}, with the average over the whole record set to 100. In ${monthName(R.i0 + last)} it stood at ${R.y[last].toFixed(0)}, ${R.y[last] >= 100 ? 'above' : 'below'} its average, and it peaked at ${R.y[hi].toFixed(0)} in ${monthName(R.i0 + hi)}. A high reading means the first measure is large for the level of the second. The two are in different units, so only the comparison with its own past means anything.${R.gaps ? ' The line breaks where the second measure is at or near zero.' : ''}${A.group === 'Layoff notices' ? ' Before 2015 fewer states\u2019 notice lists survive, which lowers the early readings.' : ''}`;
+    return;
+  }
   plot('pPair', reveal([{ x: xs(A), y: A.v, name: A.name, mode: 'lines', line: { color: '#7d92ff', width: 2.2 }, hovertemplate: '%{y:,.3~s}' }, { x: xs(B), y: B.v, name: B.name, yaxis: 'y2', mode: 'lines', line: { color: '#d9b25f', width: 2 }, hovertemplate: '%{y:,.4~g}' }]),
     LAY({ hovermode: 'x unified', shapes: bands(im(Math.max(mi('1989-01'), Math.min(A.i0, B.i0)))), margin: { l: 54, r: 54, t: 14, b: 36 }, xaxis: AX({ type: 'date', hoverformat: '%b %Y', range: [im(Math.max(mi('1989-01'), Math.min(A.i0, B.i0))) + '-01', ASOF] }),
       yaxis: AX({ title: { text: short(A.unit, 30), font: { color: '#7d92ff' } }, fixedrange: true }), yaxis2: AX({ overlaying: 'y', side: 'right', showgrid: false, title: { text: short(B.unit, 30), font: { color: '#d9b25f' } }, fixedrange: true }) }));
@@ -298,8 +359,8 @@ function pMatrix() {
 }
 
 /* ---------- company money, added up by sector or by cluster ---------- */
-const MONEY = [['debt', 'Debt raised', '#d46a6a'], ['capex', 'Capital spending', '#5fd0b3'], ['buyback', 'Share buybacks', '#f08db5'], ['cash', 'Cash held', '#d9b25f'], ['rev', 'Revenue', '#c3c9e6'], ['float', 'Market value of public shares', '#c08cf0']];
-const MEASURES = [...MONEY.slice(0, 5).map(m => [m[0], m[1]]), ['w', 'Workers in layoff notices']];
+const MONEY = [['debt', 'Debt raised', '#d46a6a'], ['capex', 'Capital spending', '#5fd0b3'], ['issue', 'Shares issued', '#9fc3e6'], ['buyback', 'Share buybacks', '#f08db5'], ['cash', 'Cash held', '#d9b25f'], ['rev', 'Revenue', '#c3c9e6'], ['float', 'Market value of public shares', '#c08cf0']];
+const MEASURES = [...MONEY.slice(0, 6).map(m => [m[0], m[1]]), ['w', 'Workers in layoff notices']];
 const sym = (a, b) => Math.abs(a) + Math.abs(b) > 0 ? (a - b) / (Math.abs(a) + Math.abs(b)) : null;       // change between two years, from -1 to 1
 function pearson(x, y) {
   let n = 0, sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0;
@@ -334,11 +395,12 @@ function tally(list) {
   const has = years.map(y => list.filter((_, j) => MONEY.some(m => val(j, m[0], y) != null)).length);
   let end = years.length; while (end > 1 && has[end - 1] < .8 * has[end - 2]) end--;       // leave out years most of the group has not reported yet
   years = years.slice(0, end);
-  const o = { years, has: has.slice(0, end), sum: {}, share: {}, d: {}, w: years.map(y => list.reduce((t, m) => t + (m.workers.get(y) || 0), 0)) };
+  const o = { years, has: has.slice(0, end), sum: {}, share: {}, d: {}, g: {}, w: years.map(y => list.reduce((t, m) => t + (m.workers.get(y) || 0), 0)) };
   for (const [k] of MONEY) {
     o.sum[k] = years.map(y => { let t = null; list.forEach((_, j) => { const v = val(j, k, y); if (v != null) t = (t || 0) + v; }); return t; });
     o.share[k] = years.map(y => { let a = 0, b = 0; list.forEach((_, j) => { const v = val(j, k, y), r = val(j, 'rev', y); if (v != null && r > 0) { a += v; b += r; } }); return b > 0 ? a / b * 100 : null; });
     o.d[k] = years.map((y, t) => { if (!t) return null; let a = 0, b = 0, n = 0; list.forEach((_, j) => { const v1 = val(j, k, y), v0 = val(j, k, y - 1); if (v1 != null && v0 != null) { a += v1; b += v0; n++; } }); return n ? sym(a, b) : null; });
+    o.g[k] = years.map((y, t) => { if (!t) return null; let a = 0, b = 0; list.forEach((_, j) => { const v1 = val(j, k, y), v0 = val(j, k, y - 1); if (v1 != null && v0 != null) { a += v1; b += v0; } }); return b > 0 ? (a / b - 1) * 100 : null; });
   }
   o.dw = years.map((y, t) => t ? sym(o.w[t], o.w[t - 1]) : null);
   return o;
@@ -363,6 +425,8 @@ function filControls() {
     $('filco').innerHTML = co ? [...FIL.keys()].sort((a, b) => a.localeCompare(b)).map(c => `<option>${esc(c)}</option>`).join('') : G.map(g => `<option value="${esc(g.key)}">${esc(g.label)} (${g.list.length})</option>`).join('');
   }
   $('filco').value = co ? S.filco : S.filKey; $('filvar').value = S.filVar;
+  const RG = filGroups(filKind()), rsig = filKind() + S.group;
+  if (rsig !== $('regsel').dataset.sig) { $('regsel').dataset.sig = rsig; $('regsel').innerHTML = RG.map(g => `<option value="${esc(g.key)}">${esc(g.label)} (${g.list.length})</option>`).join(''); $('reglab').textContent = filKind() === 'cluster' ? 'Cluster' : 'Sector'; }
 }
 const nameList = (a, n = 8) => a.slice(0, n).join(', ') + (a.length > n ? ` and ${a.length - n} more` : '');
 function pFil() {
@@ -384,11 +448,13 @@ function pFilCmp() {
   const kind = filKind(), G = filGroups(kind), share = S.filUnit === 'share', k = S.filVar, name = MEASURES.find(m => m[0] === k)[1];
   $('filcmptitle').textContent = `${name}: every ${kind} side by side`;
   if (!G.length) return message('pFilCmp', 'No listed companies match');
+  const logOK = !(share && k === 'rev');            // yearly change in revenue can be negative, which a log scale cannot show
   const unit = k === 'w' ? (share ? 'Workers for each $bn of revenue' : 'Workers') : k === 'rev' ? (share ? 'Change on the year before, %' : '$bn') : share ? '% of revenue' : '$bn';
   const tr = G.map(g => { const T = tally(g.list), bn = T.sum.rev.map(x => x == null ? null : x / 1000);
     const y = k === 'w' ? (share ? T.w.map((w, i) => bn[i] ? w / bn[i] : null) : T.w) : k === 'rev' ? (share ? bn.map((x, i) => i && x != null && bn[i - 1] ? (x / bn[i - 1] - 1) * 100 : null) : bn) : share ? T.share[k] : T.sum[k].map(x => x == null ? null : x / 1000);
     return { x: T.years, y, name: short(g.label, 34), mode: 'lines+markers', line: { color: g.color, width: g.key === S.filKey && S.filBy !== 'company' ? 3.4 : 1.8 }, marker: { size: 4 }, hovertemplate: '%{y:,.3~g}' }; });
-  plot('pFilCmp', reveal(tr), LAY({ hovermode: 'x unified', margin: { l: 58, r: 14, t: 14, b: 36 }, xaxis: AX({ dtick: 2, tickformat: 'd' }), yaxis: AX({ title: { text: unit }, fixedrange: true, type: !share && ['rev', 'cash', 'capex'].includes(k) ? 'log' : 'linear' }) }));
+  plot('pFilCmp', reveal(tr), LAY({ hovermode: 'x unified', margin: { l: 58, r: 14, t: 14, b: 36 }, xaxis: AX({ dtick: 2, tickformat: 'd' }), yaxis: AX({ title: { text: unit }, fixedrange: true, type: logOK && S.filScale === 'log' ? 'log' : 'linear' }) }));
+  document.querySelector('[data-k=filScale]').hidden = !logOK;
 }
 function pFilMx() {
   const kind = filKind(), G = filGroups(kind), lag = +S.filLag;
@@ -400,6 +466,71 @@ function pFilMx() {
   LAY({ margin: { l: 10, r: 0, t: 6, b: 70 }, xaxis: AX({ type: 'category', fixedrange: true, tickangle: -25, gridcolor: 'rgba(0,0,0,0)', tickfont: { size: 12 } }), yaxis: AX({ type: 'category', fixedrange: true, autorange: 'reversed', gridcolor: 'rgba(0,0,0,0)', tickfont: { size: 12 } }) }),
   p => set({ filBy: kind, filKey: p.customdata[3], filVar: MEASURES.some(m => m[0] === p.customdata[4]) ? p.customdata[4] : S.filVar }));
   $('filmxnote').textContent = `Each cell compares the yearly change in a money measure with the yearly change in workers given notice${lag ? ', one year later' : ' in the same year'}, for each ${kind}. Blue: they rise and fall together. Red: layoffs rise when the measure falls. Money is compared only across companies that reported in both years. There are at most ${lag ? 17 : 18} yearly changes behind each cell, so treat these as hints. Blank cells have fewer than eight. Click a cell to open that ${kind} above.`;
+}
+
+/* ---------- pivot or pullback: what kind of layoffs are these? ---------- */
+const KIND = [['#2a3463', 'Lighter year for layoffs'], ['#d9b25f', 'Cutting while sales and investment grow'], ['#e8825a', 'Cutting and holding back investment'], ['#d46a6a', 'Cutting as sales fall']];
+const READ = ['Layoffs were light by this group\u2019s own record.', 'Layoffs came while sales and investment were both still growing. That is the pattern of spending being moved, not of demand drying up. The filings do not say what the new spending is for.',
+  'Sales held up but investment was cut: the pattern of belt-tightening.', 'Layoffs came with falling sales: the pattern of demand drying up.'];
+const pct = v => v == null ? 'not reported' : Math.abs(v) < .5 ? 'flat' : (v >= 0 ? 'up ' : 'down ') + Math.abs(v).toFixed(0) + '%';
+/* Hires in the wider industry, summed by calendar year, as growth on the year before. */
+function hireGrowth(G) {
+  const s = RAW.get(G === 'Finance' ? 'JTU5200HIL' : 'JTU5100HIL'), m = new Map(), n = new Map();
+  if (s) s.v.forEach((v, i) => { if (v == null) return; const y = Math.floor((s.i0 + i) / 12); m.set(y, (m.get(y) || 0) + v); n.set(y, (n.get(y) || 0) + 1); });
+  return y => n.get(y) === 12 && n.get(y - 1) === 12 ? (m.get(y) / m.get(y - 1) - 1) * 100 : null;
+}
+/* One row a year: a year counts as heavy when notices are at or above the group's own middle year. */
+function regimes(g) {
+  const T = tally(g.list), pos = T.w.filter(w => w > 0).sort((a, b) => a - b), mid = pos.length ? pos[pos.length >> 1] : 0;
+  const G = g.list.filter(x => x.G === 'Finance').length * 2 > g.list.length ? 'Finance' : 'Tech', hg = hireGrowth(G);
+  return T.years.map((y, t) => { const rev = T.g.rev[t], capex = T.g.capex[t], w = T.w[t];
+    return { y, w, rev, capex, debt: T.g.debt[t], issue: T.g.issue[t], hires: hg(y), G, kind: rev == null ? null : !w || w < mid ? 0 : rev < 0 ? 3 : capex != null && capex < 0 ? 2 : 1 }; }).filter(r => r.kind != null);
+}
+const said = r => `Revenue ${pct(r.rev)}, capital spending ${pct(r.capex)}, debt raised ${pct(r.debt)}, shares issued ${pct(r.issue)}${r.hires == null ? '' : `, hiring in the wider ${r.G === 'Finance' ? 'finance' : 'information'} industry ${pct(r.hires)}`}`;
+function regGroup(G) { return S.filBy === 'company' ? G.find(g => g.list.some(x => x.names.includes(S.filco))) || G[0] : G.find(g => g.key === S.filKey) || G[0]; }
+function pQuad() {
+  const kind = filKind(), G = filGroups(kind), g = regGroup(G);
+  if (!g) return message('pQuad', 'No listed companies match');
+  const all = regimes(g), R = all.filter(r => r.capex != null), c = cutAt(), V = c == null ? R : R.filter(r => r.y <= S.to), last = [...(c == null ? all : all.filter(r => r.y <= S.to))].pop();
+  $('regsel').value = g.key;
+  $('quadtitle').textContent = `${g.label}: each year by sales and investment`;
+  $('regnote').textContent = last ? `${g.label}, ${last.y}: ${fmt(last.w)} workers given notice. ${said(last)}. ${READ[last.kind]}` : 'No year has enough figures yet.';
+  const corner = (x, y, text) => ({ xref: 'paper', yref: 'paper', x, y, text, showarrow: false, xanchor: x ? 'right' : 'left', yanchor: y ? 'top' : 'bottom', font: { size: 12, color: '#969fc4' } });
+  plot('pQuad', [{ x: V.map(r => r.rev), y: V.map(r => r.capex), mode: 'lines+markers+text', text: V.map(r => "'" + String(r.y).slice(2)), textposition: 'top center', textfont: { size: 11, color: '#c3c9e6' }, line: { color: 'rgba(160,175,255,.28)', width: 1 },
+    marker: { size: V.map(r => Math.max(8, Math.min(46, Math.sqrt(r.w) / 2))), color: V.map(r => KIND[r.kind][0]), line: { color: '#04050b', width: 1 }, opacity: .9 },
+    customdata: V.map(r => `${r.y}: ${fmt(r.w)} workers given notice<br>${said(r).replace(/, /g, '<br>')}<br>${KIND[r.kind][1]}`), hovertemplate: '%{customdata}<extra></extra>' },
+    { x: R.map(r => r.rev), y: R.map(r => r.capex), mode: 'markers', marker: { size: 1 }, opacity: 0, hoverinfo: 'skip' }],
+  LAY({ showlegend: false, hovermode: 'closest', margin: { l: 58, r: 14, t: 14, b: 46 }, annotations: [corner(1, 1, 'Growing and investing'), corner(0, 0, 'Shrinking and cutting investment'), corner(0, 1, 'Sales falling, still investing'), corner(1, 0, 'Sales growing, investment cut')],
+    xaxis: AX({ title: { text: 'Revenue, change on the year before' }, ticksuffix: '%', zerolinecolor: '#969fc4' }), yaxis: AX({ title: { text: 'Capital spending, change' }, ticksuffix: '%', zerolinecolor: '#969fc4' }) }));
+}
+function pStrip() {
+  const kind = filKind(), G = filGroups(kind), c = cutAt();
+  if (!G.length) return message('pStrip', 'No listed companies match');
+  const all = G.map(regimes), ys = [...new Set(all.flat().map(r => r.y))].sort(), cell = all.map(R => ys.map(y => { const r = R.find(x => x.y === y); return r && (c == null || y <= S.to) ? r : null; }));
+  const step = []; KIND.forEach((k, i) => step.push([i / 4, k[0]], [(i + 1) / 4, k[0]]));
+  plot('pStrip', [{ type: 'heatmap', x: ys, y: G.map(g => short(g.label, 40)), z: cell.map(r => r.map(o => o ? o.kind : null)), zmin: -.5, zmax: 3.5, colorscale: step, showscale: false, xgap: 2, ygap: 2, hoverongaps: false,
+    customdata: cell.map((r, i) => r.map(o => o ? [`${G[i].label}, ${o.y}: ${fmt(o.w)} workers given notice<br>${said(o).replace(/, /g, '<br>')}<br>${KIND[o.kind][1]}`, G[i].key] : ['', G[i].key])), hovertemplate: '%{customdata[0]}<extra></extra>' }],
+  LAY({ margin: { l: 10, r: 0, t: 6, b: 30 }, xaxis: AX({ dtick: 2, tickformat: 'd', fixedrange: true, gridcolor: 'rgba(0,0,0,0)', range: [ys[0] - .5, ys[ys.length - 1] + .5] }), yaxis: AX({ type: 'category', fixedrange: true, autorange: 'reversed', gridcolor: 'rgba(0,0,0,0)', tickfont: { size: 12 } }) }),
+  p => set({ filBy: kind, filKey: p.customdata[1] }));
+  $('stripkey').innerHTML = KIND.map(k => `<i style="background:${k[0]}"></i>${k[1]}`).join(' ');
+}
+/* Layoff notices set against the hiring, share prices or borrowing around them. */
+const LOADS = [['POST', 'Job postings: software development for tech, banking and finance for finance'], ['HIRE', 'Hires in the wider industry'], ['OPEN', 'Open jobs in the wider industry'], ['SHARES', 'Share prices: Nasdaq for tech, Nasdaq Bank index for finance'], ['SP500', 'S&P 500'], ['BOGZ1FU103163003Q', 'Corporate bond net issuance, past 12 months'], ['NCBDBIQ027S', 'Corporate debt outstanding'], ['BUSLOANS', 'Bank loans to businesses'], ['M2SL', 'M2 money supply']];
+const loadDen = (id, G) => SER.get(id === 'POST' ? (G === 'Finance' ? 'P:Banking & Finance' : 'P:Software Development') : id === 'HIRE' ? `JTU${G === 'Finance' ? 52 : 51}00HIL` : id === 'OPEN' ? `JTU${G === 'Finance' ? 52 : 51}00JOL` : id === 'SHARES' ? (G === 'Finance' ? 'NASDAQBANK' : 'NASDAQCOM') : id);
+function pLoad() {
+  const id = S.loadDen, per = id === 'HIRE' || id === 'OPEN', name = LOADS.find(l => l[0] === id)[1];
+  let first = 1e9;
+  const tr = ['Tech', 'Finance'].map(G => { const N = SER.get('N:' + G), B = loadDen(id, G);
+    if (!B) return null;
+    const i0 = Math.max(N.i0 + 11, B.i0), x = [], y = [], floor = nearZero(B);
+    for (let i = i0; i <= END; i++) { const a = at(N, i), b = at(B, i); x.push(im(i) + '-01'); y.push(a == null || b == null || b <= floor ? null : id === 'HIRE' ? a / (b * 12) : a / b); }
+    if (!per) { const ok = y.filter(v => v != null), mean = ok.reduce((t, v) => t + v, 0) / (ok.length || 1); for (let k = 0; k < y.length; k++) if (y[k] != null) y[k] = y[k] / mean * 100; }
+    first = Math.min(first, i0 + y.findIndex(v => v != null));
+    return { x, y, name: G, mode: 'lines', line: { color: GCOL[G], width: 2.2 }, hovertemplate: per ? '%{y:.1f}' : '%{y:.0f}' }; }).filter(Boolean);
+  if (!tr.length) return message('pLoad', 'This measure is not loaded');
+  plot('pLoad', reveal(tr), LAY({ hovermode: 'x unified', shapes: bands(im(first)), annotations: notYet(first, 'This measure begins in ' + Math.floor(first / 12)), xaxis: AX({ type: 'date', hoverformat: '12 months to %b %Y' }),
+    yaxis: AX({ rangemode: 'tozero', fixedrange: true, title: { text: id === 'HIRE' ? 'Workers given notice for every 1,000 hires' : id === 'OPEN' ? 'Workers given notice for every 1,000 open jobs' : 'Own average = 100' } }) }));
+  $('loadnote').textContent = `Workers given notice over 12 months, divided by ${name.toLowerCase().replace('s&p', 'S&P').replace(/nasdaq/g, 'Nasdaq').replace('m2', 'M2')}. A high reading means layoffs are heavy for the amount of ${per || id === 'POST' ? 'hiring' : 'money'} around, which points towards demand drying up. Layoffs that rise while this line stays low are happening amid plenty, which points towards companies moving their spending. ${id === 'BOGZ1FU103163003Q' ? 'The line breaks where companies issued very little or repaid more bonds than they issued. ' : ''}Before 2015 fewer states' notice lists survive, which lowers the early readings.`;
 }
 
 /* ---------- hiring and roles ---------- */
@@ -456,6 +587,7 @@ function loadGeo() {
     for (const i of used) { let px = 0, py = 0; for (const [dx, dy] of t.arcs[i]) { px += dx; py += dy; x.push(px * sx + tx); y.push(py * sy + ty); } x.push(null); y.push(null); }
     GEO = { at, x, y, floor };
     if (onScreen.has('pCube')) pCube();
+    if (onScreen.has('pPrism')) pPrism();
   }).catch(() => { GEO = null; });
 }
 function pCube() {
@@ -463,16 +595,31 @@ function pCube() {
   if (!GEO) return message('pCube', 'Loading the map');
   const base = Y0 - 1.5, R = D.filter(r => hit(r, 'year') && r.y <= S.to && r.w && GEO.at[r.s]), list = secs(), names = new Map(ST.map(s => [s.code, s.name]));
   const F = GEO.floor, party = S.floor === 'party' && PRES && F, v = code => party ? voted(code, S.to) : null, said = (code, o) => `${esc(names.get(code) || code)}: voted ${PARTY[o.p][1]} in ${o.y}, by ${Math.abs(o.m).toFixed(1)} points`;
+  const fig = (S.floor === 'pop' || S.floor === 'gdp') && SY && F ? S.floor : '', show = fig === 'pop' ? people : dollars;
   const tr = [{ type: 'scatter3d', mode: 'lines', x: GEO.x, y: GEO.y, z: GEO.x.map(v => v == null ? null : base), line: { color: party ? '#0b0f20' : '#4a5690', width: 2 }, hoverinfo: 'skip', showlegend: false },
     { type: 'scatter3d', mode: party ? 'markers+text' : 'text', x: [INSET.AK[0], INSET.HI[0]], y: [INSET.AK[1], INSET.HI[1]], z: [base, base], text: ['Alaska', 'Hawaii'], textposition: 'bottom center', textfont: { color: '#969fc4', size: 10 },
       marker: { symbol: 'square', size: 7, color: ['AK', 'HI'].map(c => v(c) ? PARTY[v(c).p][0] : '#4a5690'), opacity: .8 }, hovertext: ['AK', 'HI'].map(c => v(c) ? said(c, v(c)) : ''), hoverinfo: party ? 'text' : 'skip', showlegend: false }];
-  if (party) {
+  if (fig) {
+    /* Colour runs on a fixed log scale, so a state brightens as it grows. */
+    const [lo, hi] = fig === 'pop' ? [Math.log10(400), Math.log10(42000)] : [Math.log10(8000), Math.log10(4.5e6)], val = F.states.map(c => stateFig(c, fig, S.to));
+    if (val.some(x => x != null)) tr.push({ type: 'mesh3d', x: F.x, y: F.y, z: F.x.map(() => base - .2), i: F.i, j: F.j, k: F.k, intensity: F.face.map(s => val[s] == null ? 0 : Math.max(0, Math.min(1, (Math.log10(val[s]) - lo) / (hi - lo)))), intensitymode: 'cell',
+      colorscale: fig === 'pop' ? [[0, '#0d1226'], [.5, '#1f5a68'], [1, '#7ff0d0']] : [[0, '#12101c'], [.5, '#6d5a30'], [1, '#ffe0a0']], cmin: 0, cmax: 1, showscale: false, opacity: .8, flatshading: true, lighting: { ambient: 1, diffuse: 0, specular: 0, fresnel: 0, roughness: 1 }, hoverinfo: 'skip', showlegend: false });
+    const big = F.states.filter(c => !['RI', 'DE', 'DC', 'CT', 'NJ', 'MD', 'MA', 'NH', 'VT'].includes(c) && stateFig(c, fig, S.to) != null);
+    tr.push({ type: 'scatter3d', mode: 'text', x: big.map(c => GEO.at[c][0]), y: big.map(c => GEO.at[c][1]), z: big.map(() => base + .1), text: big.map(c => show(stateFig(c, fig, S.to))), textfont: { color: '#e4e8ff', size: 10 }, hoverinfo: 'skip', showlegend: false });
+    tr[1].text = ['AK', 'HI'].map((c, i) => `${['Alaska', 'Hawaii'][i]} ${stateFig(c, fig, S.to) == null ? '' : show(stateFig(c, fig, S.to))}`);
+    const yr = Math.min(S.to, SY.get('CA')[fig][0] + SY.get('CA')[fig][1].length - 1);
+    $('cubekey').textContent = fig === 'pop' ? `Map colours and labels: residents of each state in ${yr}, in millions. Brighter means more people.` : S.to < 1997 ? 'State GDP on today\u2019s definitions begins in 1997, so the map is plain until then.' : `Map colours and labels: each state's GDP in ${yr}, at that year's prices, so part of the rise over time is inflation.`;
+  } else if (party) {
     const o = F.states.map(v);
     tr.push({ type: 'mesh3d', x: F.x, y: F.y, z: F.x.map(() => base - .2), i: F.i, j: F.j, k: F.k, facecolor: F.face.map(s => o[s] ? PARTY[o[s].p][0] : '#232b4d'), opacity: .62, flatshading: true,
       lighting: { ambient: 1, diffuse: 0, specular: 0, fresnel: 0, roughness: 1 }, hoverinfo: 'skip', showlegend: false });
     const e = voted('TX', S.to);
     $('cubekey').innerHTML = `Map colours: how each state voted for president in <b>${e.y}</b>, the latest election by ${S.to}. <i style="background:${PARTY.R[0]}"></i>Republican <i style="background:${PARTY.D[0]}"></i>Democratic`;
-  } else $('cubekey').textContent = PRES && F ? '' : 'Election results are not loaded, so the map is plain.';
+  } else $('cubekey').textContent = '';
+  /* A small dot on every state carries its figures for the year in view. */
+  if (SY || PRES) { const codes = Object.keys(GEO.at).filter(c => names.has(c)), yw = by(R.filter(r => r.y === S.to), r => r.s);
+    tr.push({ type: 'scatter3d', mode: 'markers', x: codes.map(c => GEO.at[c][0]), y: codes.map(c => GEO.at[c][1]), z: codes.map(() => base), marker: { size: 2.5, color: '#c3c9e6', opacity: .55 }, showlegend: false,
+      text: codes.map(c => { const o = PRES && voted(c, S.to); return `${esc(names.get(c))}, ${S.to}<br>Population ${people(stateFig(c, 'pop', S.to))}<br>GDP ${dollars(stateFig(c, 'gdp', S.to))}${o ? `<br>Voted ${PARTY[o.p][1]} in ${o.y}` : ''}<br>${fmt(yw.get(c) || 0)} workers given notice`; }), hovertemplate: '%{text}<extra></extra>' }); }
   list.forEach((g, gi) => {
     const m = by(R.filter(r => r.g === g), r => r.s + '|' + r.y), k = [...m.keys()].map(key => key.split('|'));
     if (!k.length) return;
@@ -485,6 +632,40 @@ function pCube() {
   plot('pCube', tr, LAY({ margin: { l: 0, r: 0, t: 0, b: 0 }, uirevision: 'cube', legend: { orientation: 'h', x: 0, y: 1, yanchor: 'top', font: { color: '#c3c9e6' } },
     scene: { xaxis: { ...flat, range: [-126, -65] }, yaxis: { ...flat, range: [23, 50.5] }, zaxis: { range: [base - .4, Y1 + 1], dtick: 5, tick0: 1990, tickformat: 'd', title: { text: '' }, gridcolor: '#232b4d', color: '#969fc4', showbackground: false, zeroline: false },
       camera: { eye: { x: -0.9, y: -1.9, z: 0.75 }, center: { x: 0, y: 0, z: -0.2 } }, aspectmode: 'manual', aspectratio: { x: 1.7, y: 1, z: 1.25 } } }));
+}
+
+/* ---------- the map as a landscape: each state rises with its workers ---------- */
+const MAPSCALE = [[0, '#121831'], [.45, '#33428f'], [.75, '#7d92ff'], [1, '#f1d28c']];
+function prismShape(F) {            // top and bottom copies of every point, walls along each state's edge, and blocks for Alaska and Hawaii
+  const x = [...F.x], y = [...F.y], i = [...F.i], j = [...F.j], k = [...F.k], own = new Array(F.x.length);
+  F.face.forEach((s, f) => { own[F.i[f]] = own[F.j[f]] = own[F.k[f]] = F.states[s]; });
+  for (const [code, [cx, cy]] of Object.entries(INSET)) { const b = x.length; [[-2.4, -1.3], [2.4, -1.3], [2.4, 1.3], [-2.4, 1.3]].forEach(([dx, dy]) => { x.push(cx + dx); y.push(cy + dy); own.push(code); }); i.push(b, b); j.push(b + 1, b + 2); k.push(b + 2, b + 3); }
+  const n = x.length, seen = new Map();
+  for (let f = 0; f < i.length; f++) for (const [a, b] of [[i[f], j[f]], [j[f], k[f]], [k[f], i[f]]]) { const key = Math.min(a, b) * n + Math.max(a, b); seen.set(key, seen.has(key) ? null : [a, b]); }
+  const edge = [...seen.values()].filter(Boolean), top = i.length;
+  for (const [a, b] of edge) { i.push(a, a); j.push(b, b + n); k.push(b + n, a + n); }
+  return { x: [...x, ...x], y: [...y, ...y], i, j, k, own, n, edge, top };
+}
+function pPrism() {
+  loadGeo();
+  if (!GEO || !GEO.floor) return message('pPrism', GEO === false ? 'Loading the map' : 'The map did not load');
+  const M = GEO.prism || (GEO.prism = prismShape(GEO.floor)), names = new Map(ST.map(s => [s.code, s.name]));
+  const m = by(D.filter(r => hit(r, 'state')), r => r.s), kind = RATE[S.prismBy] && SY ? S.prismBy : '', rate = kind && RATE[kind][1];
+  const raw = M.own.map(c => m.get(c) || 0), w = kind ? raw.map((x, v) => rate(x, M.own[v], S.to) || 0) : raw;
+  let peak = Math.max(kind ? 1e-9 : 1, ...w);
+  if (cutAt() != null) peak = kind ? ratePeak(kind) : Math.max(1, ...by(D.filter(baseHit), r => S.playMode === 'year' ? r.s + r.y : r.s).values());      // hold the height scale still while the player runs
+  const h = w.map(Math.sqrt), ticks = (kind ? [1, 5, 10, 25, 50, 100, 250, 500, 1000, 2500] : [100, 1000, 5000, 20000, 50000, 100000, 200000]).filter(v => v <= peak * 1.3);
+  const lx = [], ly = [], lz = []; for (const [a, b] of M.edge) { lx.push(M.x[a], M.x[b], null); ly.push(M.y[a], M.y[b], null); lz.push(h[a], h[b], null); }
+  const label = M.own.map((c, v) => `${esc(names.get(c) || c)}: ${fmt(raw[v])} workers${kind ? `<br>${rateText(w[v])} ${RATE[kind][0]}` : ''}${SY ? `<br>Population ${people(stateFig(c, 'pop', S.to))}, GDP ${dollars(stateFig(c, 'gdp', S.to))}` : ''}`);
+  plot('pPrism', [{ type: 'mesh3d', x: M.x, y: M.y, z: [...h, ...h.map(() => 0)], i: M.i, j: M.j, k: M.k, intensity: [...w, ...w].map(v => kind ? Math.sqrt(v / peak) : Math.log10(v + 1) / 5.3), colorscale: MAPSCALE, cmin: 0, cmax: 1, showscale: false, flatshading: true,
+      lighting: { ambient: .78, diffuse: .55, specular: .08, roughness: .9, fresnel: 0 }, lightposition: { x: -2000, y: -3000, z: 6000 }, text: [...label, ...label], hovertemplate: '%{text}<extra></extra>', customdata: [...M.own, ...M.own] },
+    { type: 'scatter3d', mode: 'lines', x: lx, y: ly, z: lz, line: { color: '#04050b', width: 2 }, hoverinfo: 'skip' },
+    { type: 'scatter3d', mode: 'text', x: [INSET.AK[0], INSET.HI[0]], y: [INSET.AK[1] - 2.6, INSET.HI[1] - 2.6], z: [0, 0], text: ['Alaska', 'Hawaii'], textfont: { color: '#969fc4', size: 10 }, hoverinfo: 'skip' }],
+  LAY({ showlegend: false, margin: { l: 0, r: 0, t: 0, b: 0 }, uirevision: 'prism', scene: { xaxis: { visible: false, range: [-126, -65] }, yaxis: { visible: false, range: [21, 50.5] },
+    zaxis: { range: [0, Math.sqrt(peak) * 1.08], tickvals: ticks.map(Math.sqrt), ticktext: ticks.map(fmt), title: { text: kind === 'percap' ? 'For every 100,000 residents' : kind === 'pergdp' ? 'For every $bn of GDP' : 'Workers' }, gridcolor: '#232b4d', color: '#969fc4', showbackground: false, zeroline: false },
+    camera: { eye: { x: -0.5, y: -1.55, z: 0.95 }, center: { x: 0, y: 0, z: -0.12 } }, aspectmode: 'manual', aspectratio: { x: 1.7, y: 1, z: 0.62 } } }),
+  p => { const c = M.own[p.pointNumber % M.n]; if (c) set({ state: S.state === c ? '' : c }); });
+  $('prismnote').textContent = `Each state rises with the workers given notice ${S.from === S.to ? 'in ' + S.to : `from ${S.from} to ${S.to}`}${kind ? `, ${RATE[kind][0]} in ${S.to}` : ''}. Heights use a square-root scale so smaller states still show. ${kind === 'pergdp' && S.to < 1997 ? 'State GDP begins in 1997, so earlier years are flat. ' : ''}Hover for population and GDP. Click a state to filter to it.`;
 }
 
 /* ---------- cross any two dimensions ---------- */
@@ -552,8 +733,8 @@ function rows(R) {
 /* While the player runs, 'line' charts are redrawn every month and 'light' charts every year; the rest wait until play stops. */
 const CHARTS = [
   ['pPower', pPower, 'line'], ['pRatio', pRatio, 'line'], ['pIndex', pIndex, 'line'], ['pTime', pTime, 'light'], ['pMap', pMap, 'light'], ['pTop', pTop, 'light'],
-  ['pPair', pPair, 'line'], ['pLag', pLag, ''], ['pPath', pPath, 'line'], ['pMatrix', pMatrix, ''], ['pFil', pFil, 'light'], ['pFilCmp', pFilCmp, 'light'], ['pFilMx', pFilMx, ''], ['pHire', pHire, 'line'], ['pRoles', pRoles, ''], ['pKind', pKind, 'light'],
-  ['pCube', pCube, 'light'], ['pCross', pCross, 'light'], ['pClus', pClus, 'light'], ['pDots', pDots, 'light']];
+  ['pPair', pPair, 'line'], ['pLag', pLag, ''], ['pPath', pPath, 'line'], ['pMatrix', pMatrix, ''], ['pFil', pFil, 'light'], ['pFilCmp', pFilCmp, 'light'], ['pFilMx', pFilMx, ''], ['pLoad', pLoad, 'line'], ['pQuad', pQuad, 'light'], ['pStrip', pStrip, 'light'], ['pHire', pHire, 'line'], ['pRoles', pRoles, ''], ['pKind', pKind, 'light'],
+  ['pCube', pCube, 'light'], ['pPrism', pPrism, 'light'], ['pCross', pCross, 'light'], ['pClus', pClus, 'light'], ['pDots', pDots, 'light']];
 const onScreen = new Set(), stale = new Set();
 const watcher = new IntersectionObserver(es => es.forEach(e => {
   if (!e.isIntersecting) return onScreen.delete(e.target.id);
@@ -616,7 +797,7 @@ function play() {
 /* ---------- start ---------- */
 const need = u => fetch(u).then(r => { if (!r.ok) throw Error(u); return r.json(); });
 const maybe = u => fetch(u).then(r => r.ok ? r.json() : null).catch(() => null);
-Promise.all([need('data/notices.json'), need('data/meta.json'), maybe('data/clusters.json'), maybe('data/hiring.json'), maybe('data/markets.json'), maybe('data/filings.json'), maybe('data/president.json')]).then(([n, m, cl, hi, mk, fil, pres]) => {
+Promise.all([need('data/notices.json'), need('data/meta.json'), maybe('data/clusters.json'), maybe('data/hiring.json'), maybe('data/markets.json'), maybe('data/filings.json'), maybe('data/president.json'), maybe('data/stateyear.json')]).then(([n, m, cl, hi, mk, fil, pres, sy]) => {
   ASOF = m.find(x => x.k === 'asof').v; Y1 = +ASOF.slice(0, 4); DEF.to = S.to = Y1; END = mi(ASOF.slice(0, 7));
   D = n; D.forEach(r => { r.y = +r.d.slice(0, 4); r.G = FIN.includes(r.g) ? 'Finance' : 'Tech'; });
   m.filter(x => x.k === 'cov').forEach(x => { COV[x.y] = x.v; }); ST = m.filter(x => x.k === 'state');
@@ -625,7 +806,12 @@ Promise.all([need('data/notices.json'), need('data/meta.json'), maybe('data/clus
   if (mk) { MK = { info: mk.find(x => x.k === 'info'), series: mk.filter(x => x.k === 'series') }; if (MK.info.recessions) REC = MK.info.recessions.filter(s => s[1] >= '1988-01'); }
   if (fil) fil.filter(x => x.k === 'co').forEach(x => FIL.set(x.c, x));
   if (pres) { const info = pres.find(x => x.k === 'info'); PRES = { ix: new Map(info.states.map((c, i) => [c, i])), el: pres.filter(x => x.k === 'election').sort((a, b) => a.y - b.y) }; }
-  if (!PRES) document.querySelector('[data-k=floor]').hidden = true;
+  if (sy) SY = new Map(sy.filter(x => x.k === 'state').map(x => [x.code, x]));
+  if (!PRES) document.querySelector('[data-k=floor] [data-v=party]').hidden = true;
+  if (!SY) document.querySelectorAll('[data-v=pop],[data-v=gdp],[data-v=percap],[data-v=pergdp]').forEach(b => { b.hidden = true; });
+  if (!PRES && !SY) document.querySelector('[data-k=floor]').hidden = true;
+  if (!SY || !HIRE || ![...HIRE.states.values()].some(x => x.yr)) document.querySelector('[data-k=map] [data-v=ratio]').hidden = true;
+  if (!PRES && S.floor === 'party') S.floor = 'plain';
   buildSeries();
 
   $('state').innerHTML = '<option value="">All states</option>' + ST.filter(s => s.latest).map(s => `<option value="${s.code}">${esc(s.name)}</option>`).join('');
@@ -637,6 +823,9 @@ Promise.all([need('data/notices.json'), need('data/meta.json'), maybe('data/clus
   if (FIL.size) { $('filings').hidden = false; $('filvar').innerHTML = MEASURES.map(m => `<option value="${m[0]}">${m[1]}</option>`).join(''); S.filco = FIL.has('Amazon') ? 'Amazon' : FIL.keys().next().value; if (!CL) document.querySelector('[data-k=filBy] [data-v=cluster]').hidden = true; }
   else document.querySelector('nav a[href="#filings"]').hidden = true;
   if (!SER.has('PW:Tech')) $('power').hidden = true;
+  const dens = LOADS.filter(l => loadDen(l[0], 'Tech') || loadDen(l[0], 'Finance'));
+  if (dens.length) { $('regime').hidden = false; $('loadden').innerHTML = dens.map(l => `<option value="${l[0]}">${esc(l[1])}</option>`).join(''); if (!dens.some(l => l[0] === S.loadDen)) S.loadDen = dens[0][0]; $('loadden').value = S.loadDen; }
+  if (!FIL.size) $('regfil').hidden = true;
   if (!MK) { $('pairs').hidden = true; S.mx = 'sectors'; document.querySelectorAll('[data-k=mx] button:not([data-v=sectors])').forEach(b => { b.hidden = true; }); }
   if (!HIRE) { $('hiring').hidden = true; document.querySelector('[data-k=map]').hidden = true; }
   $('srows').innerHTML = ST.map(s => `<tr><td>${esc(s.name)}</td><td>${esc(s.status)}</td><td class="d">${s.first ? s.first.slice(0, 4) : ''}</td><td class="d">${day(s.latest)}</td><td>${/^https:\/\//.test(s.url) ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">Open</a>` : ''}</td></tr>`).join('');
@@ -672,6 +861,8 @@ Promise.all([need('data/notices.json'), need('data/meta.json'), maybe('data/clus
   $('dimB').onchange = e => set({ dimB: e.target.value, dimA: e.target.value === S.dimA ? Object.keys(DIMS).find(d => d !== e.target.value) : S.dimA });
   $('filco').onchange = e => set(S.filBy === 'company' ? { filco: e.target.value } : { filKey: e.target.value });
   $('filvar').onchange = e => set({ filVar: e.target.value });
+  $('regsel').onchange = e => set({ filBy: filKind(), filKey: e.target.value });
+  $('loadden').onchange = e => set({ loadDen: e.target.value });
   $('cards').onclick = e => { const c = e.target.closest('.card'); if (c) set({ cluster: S.cluster === +c.dataset.id ? null : +c.dataset.id }); };
 
   CHARTS.forEach(c => { stale.add(c[0]); watcher.observe($(c[0])); });
