@@ -15,7 +15,7 @@
 
 <header class="top"><div class="wrap">
   <a class="brand" href="#top"><svg viewBox="0 0 28 28" width="28" height="28" aria-hidden="true"><path d="M5 21 11 8 19 18 23 6" fill="none" stroke="currentColor" stroke-width="1.2"/><circle cx="5" cy="21" r="2.2"/><circle cx="11" cy="8" r="2.2"/><circle cx="19" cy="18" r="2.2"/><circle cx="23" cy="6" r="2.2"/></svg>Layoff index</a>
-  <nav aria-label="Sections"><a href="#power">Upper hand</a><a href="#history">History</a><a href="#pairs">Markets</a><a href="#hiring">Hiring</a><a href="#cube">Cube</a><a href="#shapes">Surfaces</a><a href="#clusters">Clusters</a><a href="#notices">Notices</a><a href="#sources">Sources</a></nav>
+  <nav aria-label="Sections"><a href="#power">Upper hand</a><a href="#history">History</a><a href="#pairs">Markets</a><a href="#filings">Money</a><a href="#hiring">Hiring</a><a href="#cube">Cube</a><a href="#shapes">Surfaces</a><a href="#clusters">Clusters</a><a href="#notices">Notices</a><a href="#sources">Sources</a></nav>
   <button class="sound" id="soundBtn" type="button" aria-pressed="false" title="Play background music"><span class="sound-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="sound-label" id="soundLabel">Sound off</span></button>
 </div></header>
 
@@ -113,11 +113,22 @@
 </section>
 
 <section class="panel" id="filings" hidden>
-  <h2 id="filingstitle">Company money: raised, held and spent</h2>
-  <p>Yearly figures from the company's own SEC filings, beside the workers in its layoff notices. Debt raised stands in for bond issuance, capital spending for expansion.</p>
-  <div class="row"><label class="lab">Company<select id="filco"></select></label></div>
+  <h2 id="filingstitle">Money raised, held and spent</h2>
+  <p>Yearly figures from companies' own SEC filings, added up by sector or by layoff cluster, beside the workers in their layoff notices. Debt raised stands in for bond issuance, capital spending for expansion.</p>
+  <div class="row">
+    <div class="seg" role="group" aria-label="Add up by" data-k="filBy"><button data-v="sector">By sector</button><button data-v="cluster">By cluster</button><button data-v="company">One company</button></div>
+    <label class="lab"><span id="fillab">Sector</span><select id="filco"></select></label>
+    <div class="seg" role="group" aria-label="Units" data-k="filUnit"><button data-v="usd">Totals, $bn</button><button data-v="share">Like for like, % of revenue</button></div>
+  </div>
   <div class="plot" id="pFil" style="height:420px"></div>
   <p class="note" id="filnote"></p>
+  <h3 id="filcmptitle">Every sector side by side</h3>
+  <div class="row"><label class="lab">Measure<select id="filvar"></select></label></div>
+  <div class="plot" id="pFilCmp" style="height:400px"></div>
+  <h3>Which money measures move with layoffs</h3>
+  <div class="row"><div class="seg" role="group" aria-label="Timing" data-k="filLag"><button data-v="0">Same year</button><button data-v="1">Money moved the year before</button></div></div>
+  <div class="plot" id="pFilMx" style="height:380px"></div>
+  <p class="note" id="filmxnote"></p>
 </section>
 
 <h2 class="section">Hiring and roles</h2>
@@ -140,8 +151,11 @@
 
 <section class="panel" id="cube">
   <h2>Space-time cube</h2>
-  <p>The map lies flat and time rises through it. Each bubble is one state in one year, sized by workers and coloured by sector. Drag to turn it, scroll to zoom, and press play above to watch the layers build.</p>
+  <p>The map lies flat and time rises through it. Each bubble is one state in one year, sized by workers and coloured by sector. The map underneath shows how each state voted for president at the year in view, so it changes as the player moves. Drag to turn it, scroll to zoom.</p>
+  <div class="row"><div class="seg" role="group" aria-label="Map colours" data-k="floor"><button data-v="party">Presidential vote</button><button data-v="plain">Plain map</button></div></div>
   <div class="plot" id="pCube" style="height:660px"></div>
+  <p class="key" id="cubekey"></p>
+  <p class="note">The vote colours are there for context. Nothing on this page tests whether a state's politics has any bearing on its layoffs.</p>
 </section>
 
 <section class="panel" id="shapes">
@@ -186,8 +200,9 @@
     <li>Small cuts, buyouts and cuts spread across sites often need no notice, so totals are a floor.</li>
     <li>Links between layoffs and markets are correlations over a few cycles. They describe what happened and do not show cause.</li>
     <li>Hiring, market and filings figures are for whole industries or whole companies, not only the sites in the notices.</li>
+    <li>The cube's map colours show which party's candidate won each state in the latest presidential election up to the year in view. Maine and Nebraska split their electors; the statewide winner is shown.</li>
   </ul>
-  <p id="credits">Notices: <a href="https://github.com/kadoa-org/layoffs-tracker" target="_blank" rel="noopener">Kadoa US Layoffs Tracker</a> (MIT), collected from state websites. Job postings: <a href="https://github.com/hiring-lab/job_postings_tracker" target="_blank" rel="noopener">Indeed Hiring Lab</a> (CC BY 4.0). Markets, credit, jobs and the hiring survey: <a href="https://fred.stlouisfed.org/" target="_blank" rel="noopener">FRED</a>, Federal Reserve Bank of St. Louis, with the US Bureau of Labor Statistics. S&amp;P 500: Robert Shiller. Company figures: SEC EDGAR. Music: Skrillex, Summit (feat. Ellie Goulding), SHEXPIR remix; SHEXPIR, ID 4.</p>
+  <p id="credits">Notices: <a href="https://github.com/kadoa-org/layoffs-tracker" target="_blank" rel="noopener">Kadoa US Layoffs Tracker</a> (MIT), collected from state websites. Job postings: <a href="https://github.com/hiring-lab/job_postings_tracker" target="_blank" rel="noopener">Indeed Hiring Lab</a> (CC BY 4.0). Markets, credit, jobs and the hiring survey: <a href="https://fred.stlouisfed.org/" target="_blank" rel="noopener">FRED</a>, Federal Reserve Bank of St. Louis, with the US Bureau of Labor Statistics. S&amp;P 500: Robert Shiller. Company figures: SEC EDGAR. Presidential results by state: <a href="https://electionlab.mit.edu/data" target="_blank" rel="noopener">MIT Election Data and Science Lab</a> for 1988 to 2020, and <a href="https://github.com/tonmcg/US_County_Level_Election_Results_08-24" target="_blank" rel="noopener">county returns collected by Tony McGovern</a> for 2024. Music: Skrillex, Summit (feat. Ellie Goulding), SHEXPIR remix; SHEXPIR, ID 4.</p>
   <details><summary>Official notice page for every state</summary><div class="scroll" style="margin-top:12px"><table><thead><tr><th>State</th><th>Status</th><th>Records from</th><th>Latest notice</th><th>Official page</th></tr></thead><tbody id="srows"></tbody></table></div></details>
 </section>
 
