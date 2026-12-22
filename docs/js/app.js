@@ -263,7 +263,7 @@ function pTop() {
   if (!t.length) return message('pTop', 'No notices in ' + S.to);
   plot('pTop', [{ type: 'bar', orientation: 'h', y: t.map(e => e[0]), x: t.map(e => e[1]), text: t.map(e => fmt(e[1])), textposition: 'auto', insidetextfont: { color: '#04050b' }, outsidetextfont: { color: '#c3c9e6' }, cliponaxis: false, customdata: t.map(e => g.get(e[0])),
     marker: { color: t.map(e => COL[g.get(e[0])]), opacity: t.map(e => !S.company || e[0] === S.company ? 1 : .35) }, hovertemplate: '%{y}: %{x:,} workers<br>%{customdata}<extra></extra>' }],
-  LAY({ margin: { l: 10, r: 20, t: 4, b: 30 }, transition: P.on ? { duration: 450, easing: 'cubic-in-out' } : undefined, xaxis: AX({ nticks: 4, fixedrange: true }), yaxis: AX({ type: 'category', fixedrange: true, gridcolor: 'rgba(0,0,0,0)' }) }),
+  LAY({ margin: { l: Math.min(230, 14 + 7.4 * Math.max(...t.map(e => e[0].length))), r: 20, t: 4, b: 30 }, transition: P.on ? { duration: Math.min(450, 300 / +S.speed + 150), easing: 'cubic-in-out' } : undefined, xaxis: AX({ nticks: 4, fixedrange: true, automargin: false }), yaxis: AX({ type: 'category', fixedrange: true, gridcolor: 'rgba(0,0,0,0)', automargin: false }) }),
   p => set({ company: S.company === p.y ? '' : p.y }));
 }
 
