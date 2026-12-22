@@ -4,6 +4,8 @@
 Outputs, in --out:
   markets.json  monthly series from FRED (St. Louis Fed), the S&P 500 from Robert
                 Shiller's data, and US recession dates
+  stateyear.json  each state's population and GDP by year, from FRED (Census Bureau
+                and Bureau of Economic Analysis figures)
   filings.json  yearly figures from SEC filings for every company in the index with
                 a stock ticker: revenue, cash, debt raised, shares issued, capital spending, buybacks.
                 Only when the SEC_CONTACT environment variable holds a name and
@@ -152,6 +154,37 @@ def recessions():
     return spans
 
 
+# ---------- state population and GDP ----------
+
+def fetch_states(old):
+    """Yearly population (thousands) and GDP ($m, not adjusted for inflation) for every state.
+
+    FRED names these <state>POP and <state>NGSP. GDP on today's definitions starts in 1997.
+    """
+    def one(code):
+        row, errs = dict(k="state", code=code), []
+        for key, sid in (("pop", f"{code}POP"), ("gdp", f"{code}NGSP")):
+            try:
+                obs = [(int(d[:4]), v) for d, v in fred(sid) if d[:4] >= "1988"]
+                years = [y for y, _ in obs]
+                if not years or years != list(range(years[0], years[-1] + 1)):
+                    raise ValueError("years are not continuous")
+                row[key] = [years[0], [round(v, 1) for _, v in obs]]
+            except Exception as e:  # noqa: BLE001
+                errs.append(f"{sid}: {type(e).__name__} {e}")
+                if key in old.get(code, {}):
+                    row[key] = old[code][key]
+        return row, errs
+
+    rows, failed = [], []
+    with ThreadPoolExecutor(6) as ex:
+        for row, errs in ex.map(one, sorted(R.STATE_NAMES)):
+            failed += errs
+            if "pop" in row:
+                rows.append(row)
+    return rows, failed
+
+
 # ---------- SEC company filings ----------
 
 TAGS = {
@@ -279,6 +312,16 @@ def main():
     if not rows:
         raise SystemExit("No market series could be fetched and none were saved before.")
     write(out / "markets.json", [info] + rows)
+
+    was = {}
+    if (out / "stateyear.json").exists():
+        was = {o["code"]: o for o in json.loads((out / "stateyear.json").read_text()) if o.get("k") == "state"}
+    states, failed = fetch_states(was)
+    for f in failed:
+        print("FAILED", f)
+    if states:
+        write(out / "stateyear.json", [dict(k="info", asof=date.today().isoformat(), failed=failed,
+                                            note="pop is thousands of residents, gdp is $m at current prices; each is [first year, values]")] + states)
 
     contact = os.environ.get("SEC_CONTACT", "").strip()
     if not contact:
