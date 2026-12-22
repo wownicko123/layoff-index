@@ -1,10 +1,12 @@
-# US layoff notice index
+# Hire/Fire index
 
-Layoff notices that tech and finance employers filed with US states since 1988, set against hiring, share prices, interest rates and credit.
+Layoff notices that tech and finance employers filed with US states since 1988, set against hiring, job postings, share prices, interest rates, credit and company filings.
+
+The repository and web address keep the earlier name, `layoff-index`.
 
 **Live page:** https://wownicko123.github.io/layoff-index/
 
-The page is static. Everything in `docs/` is served by GitHub Pages, and a weekly GitHub Actions job rebuilds the data files in `docs/data/`.
+The page is static. `docs/index.html` loads its stylesheet and scripts with a `?v=` tag; change the tag when you change those files so browsers fetch the new ones. Everything in `docs/` is served by GitHub Pages, and a weekly GitHub Actions job rebuilds the data files in `docs/data/`.
 
 ## What is on the page
 

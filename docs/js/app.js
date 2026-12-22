@@ -1,4 +1,4 @@
-/* US layoff notice index: data, filters, player and charts.
+/* Hire/Fire index (US layoff notices against hiring): data, filters, player and charts.
    Data files sit in data/ and are rebuilt weekly by pipeline/. */
 {
 const $ = id => document.getElementById(id);
@@ -833,7 +833,7 @@ Promise.all([need('data/notices.json'), need('data/meta.json'), maybe('data/clus
   const last12 = G => { const a = D.filter(r => r.G === G), b = k => (+ASOF.slice(0, 4) - k) + ASOF.slice(4), x = sum(a.filter(r => r.d > b(1) && r.d <= ASOF)), y = sum(a.filter(r => r.d > b(2) && r.d <= b(1))); return [fmt(x), (x < y ? 'down ' : 'up ') + Math.abs((x / y - 1) * 100).toFixed(0) + '%']; };
   const t = last12('Tech'), f = last12('Finance'), pw = ['Tech', 'Finance'].map(G => { const s = SER.get('PW:' + G), v = s && lastAt(s, 1e9); return v ? `${G === 'Tech' ? "tech's wider industry" : 'finance'} is ${v[1] >= 60 ? "an employees' market" : v[1] <= 40 ? "an employers' market" : 'balanced'}` : ''; }).filter(Boolean);
   $('lede').innerHTML = `In the last 12 months US tech employers gave notice to <b>${t[0]}</b> workers, ${t[1]} on the year before. Finance gave notice to <b>${f[0]}</b>, ${f[1]}.${pw.length ? ` On the official hiring survey, ${pw.join(' and ')}.` : ''}`;
-  $('foot').textContent = `US layoff notice index. Notices to ${day(ASOF)}. Check the state's own page before relying on any one notice.`;
+  $('foot').textContent = `Hire/Fire index. Notices to ${day(ASOF)}. Check the state's own page before relying on any one notice.`;
 
   document.querySelectorAll('.seg button').forEach(b => { b.onclick = () => {
     const k = b.parentNode.dataset.k, o = { [k]: b.dataset.v };
