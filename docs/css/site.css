@@ -28,6 +28,17 @@ main,footer{position:relative;z-index:2}
 nav{display:flex;gap:24px;margin-left:auto;overflow-x:auto;scrollbar-width:none}
 nav a{color:var(--haze);font-size:15px;font-weight:500;text-decoration:none;padding:10px 0;white-space:nowrap;flex:none}
 nav a:hover{color:var(--ice)}
+.sound{display:inline-flex;align-items:center;gap:10px;flex:none;height:36px;padding:0 12px;cursor:pointer;background:rgba(10,14,29,.6);color:var(--haze);border:1px solid var(--line);border-radius:2px;font:500 13px/1 var(--body);transition:color .2s,border-color .2s}
+.sound[hidden]{display:none}
+.sound:hover{color:var(--ice);border-color:var(--line-strong)}
+.sound[aria-pressed=true]{color:var(--gold);border-color:rgba(217,178,95,.5)}
+.sound-bars{display:inline-flex;align-items:flex-end;gap:2px;height:14px}
+.sound-bars i{width:2px;height:4px;background:currentColor;transform-origin:bottom}
+.sound[aria-pressed=true] .sound-bars i{height:14px;animation:bars .9s ease-in-out infinite}
+.sound[aria-pressed=true] .sound-bars i:nth-child(2){animation-delay:-.35s}
+.sound[aria-pressed=true] .sound-bars i:nth-child(3){animation-delay:-.6s}
+.sound[aria-pressed=true] .sound-bars i:nth-child(4){animation-delay:-.15s}
+@keyframes bars{0%,100%{transform:scaleY(.3)}50%{transform:scaleY(1)}}
 .head{padding-block:56px 30px;display:grid;gap:18px}
 .head h1{font-size:clamp(28px,4.6vw,52px);line-height:1.1}
 .lede{max-width:40em;font-size:clamp(18px,1.8vw,22px);line-height:1.5}
@@ -99,6 +110,6 @@ footer{border-top:1px solid var(--line);margin-top:64px;padding-block:24px;font-
   .bar{position:static}
   .player{grid-template-columns:1fr auto}.player input[type=range]{grid-column:1/-1;width:100%;order:2}
   .player .seg{order:3}.player .seg button{padding:0 10px;min-height:38px;font-size:14px}
-  nav{gap:18px}.brand{font-size:0;gap:0}
+  nav{gap:18px}.brand{font-size:0;gap:0}.sound-label{display:none}.sound{padding:0 10px}.top .wrap{gap:14px}
   html{scroll-padding-top:70px}
 }

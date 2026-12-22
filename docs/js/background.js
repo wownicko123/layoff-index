@@ -8,7 +8,7 @@
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const COLORS = ['228,232,255', '125,146,255', '217,178,95'];
   const rnd = (a, b) => a + Math.random() * (b - a);
-  let W = 0, H = 0, stars = [], galaxies = [], tiles = [], feed = [], last = 0, clock = 0;
+  let W = 0, H = 0, stars = [], galaxies = [], tiles = [], feed = [], last = 0, clock = 0, energy = 0, kick = 0;
 
   class Galaxy {
     constructor(n) {
@@ -47,14 +47,14 @@
       const k = 1 - Math.exp(-dt * (this.phase === 'form' ? 1.3 : 3.5)), ct = Math.cos(this.tilt), st = Math.sin(this.tilt);
       this.p.forEach(p => {
         const th = p.a + p.arm * 2 * Math.PI / this.arms + this.twist * Math.log(1 + p.r * 4) * this.spin + this.rot / (0.35 + p.r);
-        const gx = p.r * this.R * Math.cos(th), gy = p.r * this.R * Math.sin(th) * this.squash;
+        const swell = this.R * (1 + energy * 0.12 + kick * 0.1 * (0.4 + p.r)), gx = p.r * swell * Math.cos(th), gy = p.r * swell * Math.sin(th) * this.squash;
         p.x += (this.cx + gx * ct - gy * st - p.x) * k; p.y += (this.cy + gx * st + gy * ct - p.y) * k;
       });
       if (this.phase === 'form' && this.t > 5) { this.phase = 'hold'; this.t = 0; }
       else if (this.phase === 'hold' && this.t > this.hold) this.burst();
     }
     draw() {
-      const glow = this.phase === 'burst' ? this.flash : this.phase === 'form' ? Math.min(1, this.t / 5) * 0.5 : 0.5;
+      const glow = this.phase === 'burst' ? this.flash : (this.phase === 'form' ? Math.min(1, this.t / 5) * 0.5 : 0.5) + energy * 0.6 + kick * 0.3;
       if (glow > 0.01) {
         const r = this.R * (this.phase === 'burst' ? 0.5 + (1 - this.flash) * 1.2 : 0.45), g = c.createRadialGradient(this.cx, this.cy, 0, this.cx, this.cy, r);
         g.addColorStop(0, `rgba(255,236,190,${0.75 * glow})`); g.addColorStop(0.25, `rgba(217,178,95,${0.26 * glow})`); g.addColorStop(1, 'rgba(125,146,255,0)');
@@ -120,6 +120,7 @@
     requestAnimationFrame(frame);
     if (document.hidden || now - last < 33) return;
     const dt = Math.min(0.05, (now - last) / 1000 || 0.033); last = now; clock += dt;
+    energy = window.soundLevel ? window.soundLevel(now) : 0; kick *= Math.pow(0.02, dt);
     galaxies.forEach(g => g.step(dt));
     tiles.forEach(t => { const b = Math.floor(t.t / 14); t.t += dt; if (Math.floor(t.t / 14) !== b) t.n += tiles.length; });
     paint();
@@ -132,5 +133,6 @@
   window.Sky = {
     setData(list) { feed = list.filter(s => s.v && s.v.length > 2); if (still) paint(); },
     burst() { if (still) return; const g = galaxies.find(x => x.phase === 'hold') || galaxies.find(x => x.phase === 'form'); if (g) g.burst(); },
+    kick() { kick = 1; },
   };
 })();
