@@ -195,6 +195,10 @@ def build_meta(kadoa, d, asof):
     return out
 
 
+# Countries in the job postings source: folder name -> (map code, name)
+WORLD = {"AU": ("AUS", "Australia"), "CA": ("CAN", "Canada"), "DE": ("DEU", "Germany"), "ES": ("ESP", "Spain"), "FR": ("FRA", "France"),
+         "GB": ("GBR", "United Kingdom"), "IE": ("IRL", "Ireland"), "IT": ("ITA", "Italy"), "NL": ("NLD", "Netherlands"), "US": ("USA", "United States")}
+
 # ---------- companies and clusters ----------
 
 ERAS = [("before 2001", 0, 2000), ("2001 to 2003", 2001, 2003), ("2004 to 2007", 2004, 2007), ("2008 to 2010", 2008, 2010),
@@ -298,6 +302,24 @@ def build_hiring(indeed):
         out.append(dict(k="role", name=name, titles=titles.get(name, ""), v=[num(v) for v in piv[name]]))
     for code in now.index:
         out.append(dict(k="state", code=code.upper(), now=num(now[code]), ago=num(ago.get(code)), yr={int(y): num(v) for y, v in yearly[code].items()}))
+    # Other countries: all postings, and software and banking postings where Indeed publishes them by sector.
+    for folder in sorted(Path(indeed).iterdir()):
+        cc = folder.name
+        agg = folder / f"aggregate_job_postings_{cc}.csv"
+        if cc not in WORLD or not agg.exists():
+            continue
+        c = pd.read_csv(agg)
+        c = c[c.variable == "total postings"].assign(m=lambda x: x.date.str[:7]).groupby("m").indeed_job_postings_index_SA.mean().reindex(months)
+        row = dict(k="country", code=WORLD[cc][0], name=WORLD[cc][1], all=[num(v) for v in c])
+        sec = folder / f"job_postings_by_sector_{cc}.csv"
+        if sec.exists():
+            x = pd.read_csv(sec)
+            x = x[x.variable == "total postings"].assign(m=lambda d: d.date.str[:7])
+            for key, name in (("soft", "Software Development"), ("bank", "Banking & Finance")):
+                one = x[x.display_name == name].groupby("m").indeed_job_postings_index.mean().reindex(months)
+                if one.notna().sum() > 12:
+                    row[key] = [num(v) for v in one]
+        out.append(row)
     return out
 
 

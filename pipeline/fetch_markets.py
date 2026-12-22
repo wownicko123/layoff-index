@@ -6,6 +6,8 @@ Outputs, in --out:
                 Shiller's data, and US recession dates
   stateyear.json  each state's population and GDP by year, from FRED (Census Bureau
                 and Bureau of Economic Analysis figures)
+  world.json    monthly unemployment rates for about forty countries, from FRED
+                (OECD figures)
   filings.json  yearly figures from SEC filings for every company in the index with
                 a stock ticker: revenue, cash, debt raised, shares issued, capital spending, buybacks.
                 Only when the SEC_CONTACT environment variable holds a name and
@@ -185,6 +187,48 @@ def fetch_states(old):
     return rows, failed
 
 
+# ---------- unemployment around the world ----------
+
+# two-letter code used in FRED's series names: (three-letter code used by the map, name)
+COUNTRIES = {
+    "AU": ("AUS", "Australia"), "AT": ("AUT", "Austria"), "BE": ("BEL", "Belgium"), "BR": ("BRA", "Brazil"), "CA": ("CAN", "Canada"),
+    "CL": ("CHL", "Chile"), "CO": ("COL", "Colombia"), "CR": ("CRI", "Costa Rica"), "CZ": ("CZE", "Czechia"), "DK": ("DNK", "Denmark"),
+    "EE": ("EST", "Estonia"), "FI": ("FIN", "Finland"), "FR": ("FRA", "France"), "DE": ("DEU", "Germany"), "GR": ("GRC", "Greece"),
+    "HU": ("HUN", "Hungary"), "IS": ("ISL", "Iceland"), "IE": ("IRL", "Ireland"), "IL": ("ISR", "Israel"), "IT": ("ITA", "Italy"),
+    "JP": ("JPN", "Japan"), "KR": ("KOR", "South Korea"), "LV": ("LVA", "Latvia"), "LT": ("LTU", "Lithuania"), "LU": ("LUX", "Luxembourg"),
+    "MX": ("MEX", "Mexico"), "NL": ("NLD", "Netherlands"), "NZ": ("NZL", "New Zealand"), "NO": ("NOR", "Norway"), "PL": ("POL", "Poland"),
+    "PT": ("PRT", "Portugal"), "RU": ("RUS", "Russia"), "SK": ("SVK", "Slovakia"), "SI": ("SVN", "Slovenia"), "ZA": ("ZAF", "South Africa"),
+    "ES": ("ESP", "Spain"), "SE": ("SWE", "Sweden"), "CH": ("CHE", "Switzerland"), "TR": ("TUR", "Turkey"), "GB": ("GBR", "United Kingdom"),
+    "US": ("USA", "United States"),
+}
+# FRED carries the OECD's monthly rate under one of these names, depending on the country.
+RATE_IDS = ("LRHUTTTT{}M156S", "LRUN64TT{}M156S", "LRUNTTTT{}M156S")
+
+
+def fetch_world(old):
+    """Monthly unemployment rate (% of the labour force, seasonally adjusted) for each country that has one."""
+    def one(item):
+        cc, (iso3, name) = item
+        errs = []
+        for pattern in RATE_IDS:
+            sid = pattern.format(cc)
+            try:
+                start, v = monthly([(d, x) for d, x in fred(sid) if d[:7] >= "1988-01"])
+                return dict(k="country", code=iso3, iso2=cc, name=name, id=sid, start=start, v=[None if x is None else round(x, 2) for x in v]), None
+            except Exception as e:  # noqa: BLE001
+                errs.append(f"{sid}: {type(e).__name__}")
+        return old.get(iso3), f"{name}: " + ", ".join(errs)
+
+    rows, failed = [], []
+    with ThreadPoolExecutor(6) as ex:
+        for row, err in ex.map(one, COUNTRIES.items()):
+            if row:
+                rows.append(row)
+            if err:
+                failed.append(err)
+    return rows, failed
+
+
 # ---------- SEC company filings ----------
 
 TAGS = {
@@ -322,6 +366,15 @@ def main():
     if states:
         write(out / "stateyear.json", [dict(k="info", asof=date.today().isoformat(), failed=failed,
                                             note="pop is thousands of residents, gdp is $m at current prices; each is [first year, values]")] + states)
+
+    was = {}
+    if (out / "world.json").exists():
+        was = {o["code"]: o for o in json.loads((out / "world.json").read_text()) if o.get("k") == "country"}
+    world, failed = fetch_world(was)
+    for f in failed:
+        print("FAILED world:", f)
+    if world:
+        write(out / "world.json", [dict(k="info", asof=date.today().isoformat(), failed=failed, note="v is the monthly unemployment rate in %, from `start`")] + world)
 
     contact = os.environ.get("SEC_CONTACT", "").strip()
     if not contact:
