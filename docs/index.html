@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>US layoff notice index</title>
+<meta name="claude:search" content="Interactive dashboard of US layoff (WARN) notices since 1988 for tech and finance, set against hiring, share prices, interest rates and credit. Play the charts through time, explore 3D surfaces, tree maps and company clusters, and see whether employers or employees hold the upper hand. Dark night-drive look with galaxies in the background.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="US layoff notices for tech and finance since 1988, set against hiring, share prices and credit. Refreshed weekly.">
+<meta name="theme-color" content="#04050b">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas><div class="shade"></div>
+
+<header class="top"><div class="wrap">
+  <a class="brand" href="#top"><svg viewBox="0 0 28 28" width="28" height="28" aria-hidden="true"><path d="M5 21 11 8 19 18 23 6" fill="none" stroke="currentColor" stroke-width="1.2"/><circle cx="5" cy="21" r="2.2"/><circle cx="11" cy="8" r="2.2"/><circle cx="19" cy="18" r="2.2"/><circle cx="23" cy="6" r="2.2"/></svg>Layoff index</a>
+  <nav aria-label="Sections"><a href="#power">Upper hand</a><a href="#history">History</a><a href="#pairs">Markets</a><a href="#hiring">Hiring</a><a href="#cube">Cube</a><a href="#shapes">Surfaces</a><a href="#clusters">Clusters</a><a href="#notices">Notices</a><a href="#sources">Sources</a></nav>
+</div></header>
+
+<main id="top"><div class="wrap">
+<section class="head">
+  <h1>US layoff notice index</h1>
+  <p class="lede" id="lede">Layoff notices that tech and finance employers filed with US states, from December 1988 to today, set against hiring, share prices and credit.</p>
+</section>
+
+<div class="bar" id="filters">
+  <div class="row">
+    <div class="seg" role="group" aria-label="Index" data-k="group"><button data-v="Tech">Tech</button><button data-v="Finance">Finance</button><button data-v="Both">Both</button></div>
+    <select id="sector" aria-label="Sector"></select><select id="state" aria-label="State"></select>
+    <input type="search" id="company" list="cos" placeholder="Company" aria-label="Company"><datalist id="cos"></datalist>
+    <select id="from" aria-label="From year"></select><select id="to" aria-label="To year"></select>
+    <button class="mini" id="reset">Reset</button>
+  </div>
+  <div class="player">
+    <button class="mini" id="play" aria-pressed="false">Play through time</button>
+    <div class="seg" role="group" aria-label="What each step shows" data-k="playMode"><button data-v="year">Each year</button><button data-v="total">Running total</button></div>
+    <input type="range" id="scrub" aria-label="Year">
+    <output id="playyear" for="scrub"></output>
+    <div class="seg" role="group" aria-label="Speed" data-k="speed"><button data-v="0.5">Slow</button><button data-v="1">Normal</button><button data-v="2.5">Fast</button></div>
+  </div>
+</div>
+
+<div class="stats" id="stats" aria-live="polite"></div>
+
+<div class="stack">
+
+<section class="panel" id="power">
+  <h2>Who has the upper hand: employers or employees?</h2>
+  <p>A score from 0 to 100 built from the official hiring survey: how many hires, job openings and voluntary quits there are for each layoff. Above 60, workers can pick and choose. Below 40, employers can. It follows the player above.</p>
+  <div class="power" id="gauges"></div>
+  <div class="two">
+    <div><h3>Score over time</h3><div class="plot" id="pPower" style="height:340px"></div></div>
+    <div><h3>Hires for each layoff</h3><div class="plot" id="pRatio" style="height:340px"></div></div>
+  </div>
+  <p class="note" id="powernote">The survey's "information" industry is wider than tech: it includes telecoms, media and publishing. Scores compare each industry with its own record since 2001, using 12-month averages.</p>
+</section>
+
+<section class="panel" id="indexes">
+  <h2>Two layoff indexes, one scale</h2>
+  <p>Workers named in notices over the previous 12 months. The 12 months to December 2023 are 100. Grey bands are US recessions. Click a name to hide a line, drag to zoom, double-click to reset.</p>
+  <div class="row"><div class="seg" role="group" aria-label="Scale" data-k="ix"><button data-v="linear">Linear</button><button data-v="log">Log</button></div></div>
+  <div class="plot" id="pIndex"></div>
+  <p class="note">Before 2015 the lines sit low partly because fewer states' records survive. Compare shapes, not heights, or use the like-for-like view below.</p>
+</section>
+
+<section class="panel" id="history">
+  <h2>Workers in notices since 1988</h2>
+  <p>Click a bar to filter everything to that year. The lower strip counts the states with any records that year.</p>
+  <div class="row"><div class="seg" role="group" aria-label="Interval" data-k="gran"><button data-v="year">Year</button><button data-v="quarter">Quarter</button><button data-v="month">Month</button></div>
+  <div class="seg" role="group" aria-label="States compared" data-k="like"><button data-v="all">All states</button><button data-v="same">Like for like: GA, IL, OR</button></div></div>
+  <div class="plot" id="pTime" style="height:460px"></div>
+  <p class="note" id="covnote"></p>
+</section>
+
+<div class="two">
+  <section class="panel" id="states">
+    <h2>By state</h2>
+    <p id="mapnote">Click a state to filter.</p>
+    <div class="row"><div class="seg" role="group" aria-label="Map shows" data-k="map"><button data-v="notices">Layoff notices</button><button data-v="postings">Job postings</button></div></div>
+    <div class="plot" id="pMap"></div>
+  </section>
+  <section class="panel" id="companies">
+    <h2>Largest companies</h2>
+    <p>Click a bar to filter to that company. Press play to watch the ranking change.</p>
+    <div class="plot" id="pTop" style="height:470px"></div>
+  </section>
+</div>
+
+<h2 class="section">Layoffs against markets and money</h2>
+
+<section class="panel" id="pairs">
+  <h2>Pick a pair</h2>
+  <p>Set any layoff or hiring measure against share prices, interest rates, credit or jobs. The lead and lag chart shows which tends to move first, comparing each month with a year earlier.</p>
+  <div class="row">
+    <label class="lab">Layoffs or hiring<select id="pairA"></select></label>
+    <label class="lab">Against<select id="pairB"></select></label>
+  </div>
+  <div class="plot" id="pPair" style="height:400px"></div>
+  <p class="note" id="pairnote"></p>
+  <div class="two">
+    <div><h3>Which moves first</h3><div class="plot" id="pLag" style="height:320px"></div></div>
+    <div><h3>The path through time</h3><div class="plot" id="pPath" style="height:320px"></div></div>
+  </div>
+</section>
+
+<section class="panel" id="matrix">
+  <h2>Every pair at once</h2>
+  <p id="matrixnote">Each cell is the strongest link between two measures within a year either way. Blue means they move together, red means opposite. Click a cell to open that pair above.</p>
+  <div class="row"><div class="seg" role="group" aria-label="Matrix shows" data-k="mx"><button data-v="markets">Against markets</button><button data-v="sectors">Sector against sector</button><button data-v="surface">Lead and lag surface</button></div></div>
+  <div class="plot" id="pMatrix" style="height:520px"></div>
+</section>
+
+<section class="panel" id="filings" hidden>
+  <h2 id="filingstitle">Company money: raised, held and spent</h2>
+  <p>Yearly figures from the company's own SEC filings, beside the workers in its layoff notices. Debt raised stands in for bond issuance, capital spending for expansion.</p>
+  <div class="row"><label class="lab">Company<select id="filco"></select></label></div>
+  <div class="plot" id="pFil" style="height:420px"></div>
+  <p class="note" id="filnote"></p>
+</section>
+
+<h2 class="section">Hiring and roles</h2>
+
+<section class="panel" id="hiring">
+  <h2>Job postings by type of role</h2>
+  <p>Indeed's index of job postings for each role family, with February 2020 as 100, over the layoff notices for the same months. Click names in the legend to add or remove role families.</p>
+  <div class="plot" id="pHire" style="height:440px"></div>
+  <div class="two">
+    <div><h3>Which roles are being hired: postings now against a year ago</h3><div class="plot" id="pRoles" style="height:560px"></div></div>
+    <div><h3>What the notices record</h3>
+      <p>Layoff notices name the employer, site, date and number of workers. They do not list job titles in any form that can be counted, so role types here come from the hiring side.</p>
+      <p id="pdfnote"></p>
+      <div class="plot" id="pKind" style="height:320px"></div>
+    </div>
+  </div>
+</section>
+
+<h2 class="section">Shapes in the data</h2>
+
+<section class="panel" id="cube">
+  <h2>Space-time cube</h2>
+  <p>The map lies flat and time rises through it. Each bubble is one state in one year, sized by workers and coloured by sector. Drag to turn it, scroll to zoom, and press play above to watch the layers build.</p>
+  <div class="plot" id="pCube" style="height:660px"></div>
+</section>
+
+<section class="panel" id="shapes">
+  <h2>Cross any two dimensions</h2>
+  <p>Choose two dimensions and a view. The surface and tree map follow the filters and the player, so you can watch a wave build.</p>
+  <div class="row">
+    <label class="lab">Rows<select id="dimA"></select></label>
+    <label class="lab">Columns<select id="dimB"></select></label>
+    <div class="seg" role="group" aria-label="View" data-k="view"><button data-v="surface">Surface</button><button data-v="heat">Heat map</button><button data-v="tree">Tree map</button></div>
+  </div>
+  <div class="plot" id="pCross" style="height:580px"></div>
+</section>
+
+<section class="panel" id="clusters">
+  <h2>Companies that cut alike</h2>
+  <p id="clusternote">Companies grouped by when they cut, how large the cuts were and how widely they filed. Each bubble is a company. Click one to filter to it, or a card to pick out its group.</p>
+  <div class="plot" id="pClus" style="height:480px"></div>
+  <div class="cards" id="cards"></div>
+</section>
+
+<section class="panel">
+  <h2>Every notice as a dot</h2>
+  <p>Height is the number of workers, on a log scale. Hover for details, drag to zoom.</p>
+  <div class="plot" id="pDots" style="height:440px"></div>
+</section>
+
+<section class="panel" id="notices">
+  <h2>The notices</h2>
+  <p id="count"></p>
+  <div class="scroll"><table><thead><tr><th>Received</th><th>Company</th><th class="n">Workers</th><th>State</th><th>City</th><th>Layoffs start</th><th>Sector</th><th>Original</th></tr></thead><tbody id="rows"></tbody></table></div>
+  <div><button class="mini" id="more">Show 50 more</button></div>
+</section>
+
+<section class="panel" id="sources">
+  <h2>What this covers, and what it misses</h2>
+  <ul class="plain">
+    <li>The federal law behind these notices took effect in February 1989, so there is no earlier record to find. Until 1997 only three states have surviving lists: Georgia, Illinois and Oregon. California starts in 2000.</li>
+    <li>States rarely record an industry, so companies are sorted by name. Tech uses a hand-made list; finance also uses words such as "bank", "mortgage" and "insurance". Smaller firms may be missing or misplaced.</li>
+    <li>Tech includes Amazon's warehouses and shops, and electric carmakers. Payment and lending apps are in tech as fintech, not in finance.</li>
+    <li>Major banks are grouped under today's owner, so Wachovia counts as Wells Fargo and Countrywide as Bank of America. Washington Mutual stays separate.</li>
+    <li>2020 includes temporary Covid furloughs, such as Tesla's 11,083 workers in California.</li>
+    <li>Small cuts, buyouts and cuts spread across sites often need no notice, so totals are a floor.</li>
+    <li>Links between layoffs and markets are correlations over a few cycles. They describe what happened and do not show cause.</li>
+    <li>Hiring, market and filings figures are for whole industries or whole companies, not only the sites in the notices.</li>
+  </ul>
+  <p id="credits">Notices: <a href="https://github.com/kadoa-org/layoffs-tracker" target="_blank" rel="noopener">Kadoa US Layoffs Tracker</a> (MIT), collected from state websites. Job postings: <a href="https://github.com/hiring-lab/job_postings_tracker" target="_blank" rel="noopener">Indeed Hiring Lab</a> (CC BY 4.0). Markets, credit, jobs and the hiring survey: <a href="https://fred.stlouisfed.org/" target="_blank" rel="noopener">FRED</a>, Federal Reserve Bank of St. Louis, with the US Bureau of Labor Statistics. S&amp;P 500: Robert Shiller. Company figures: SEC EDGAR.</p>
+  <details><summary>Official notice page for every state</summary><div class="scroll" style="margin-top:12px"><table><thead><tr><th>State</th><th>Status</th><th>Records from</th><th>Latest notice</th><th>Official page</th></tr></thead><tbody id="srows"></tbody></table></div></details>
+</section>
+
+</div></div></main>
+<footer><div class="wrap" id="foot">US layoff notice index. Check the state's own page before relying on any one notice.</div></footer>
+
+<script src="plotly.min.js"></script>
+<script src="js/background.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

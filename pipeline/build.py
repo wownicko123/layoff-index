@@ -265,7 +265,7 @@ def build_clusters(companies, min_workers=250):
     for i, g in enumerate(groups):
         out.append(dict(k="cluster", id=i, label=g["label"], n=g["n"], w=g["w"], yr=g["yr"], tech=g["tech"], fin=g["fin"], top=g["top"]))
         for o in g["members"]:
-            out.append(dict(k="co", id=i, c=o["c"], g=o["g"], G=o["G"], w=o["w"], n=o["n"], s=o["s"], yr=o["yr"], mid=o["mid"]))
+            out.append(dict(k="co", id=i, c=o["c"], g=o["g"], G=o["G"], w=o["w"], n=o["n"], s=o["s"], yr=o["yr"], mid=o["mid"], first=o["first"]))
     return out
 
 

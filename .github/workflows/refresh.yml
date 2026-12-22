@@ -35,6 +35,8 @@ jobs:
         run: python pipeline/build.py --kadoa sources/kadoa --indeed sources/indeed --out docs/data
       - name: Fetch markets and company filings
         run: python pipeline/fetch_markets.py --out docs/data
+        env:
+          SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
       - name: Publish if anything changed
         run: |
           git config user.name "github-actions[bot]"

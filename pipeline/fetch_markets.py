@@ -5,7 +5,9 @@ Outputs, in --out:
   markets.json  monthly series from FRED (St. Louis Fed), the S&P 500 from Robert
                 Shiller's data, and US recession dates
   filings.json  yearly figures from SEC filings for the largest listed companies
-                in the index: revenue, cash, debt raised, capital spending, buybacks
+                in the index: revenue, cash, debt raised, capital spending, buybacks.
+                Only when the SEC_CONTACT environment variable holds a name and
+                email address, which the SEC requires of automated readers.
 
 A series that fails to download keeps its previous values, so one outage does
 not empty the page.
@@ -14,6 +16,7 @@ import argparse
 import csv
 import io
 import json
+import os
 import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -22,7 +25,6 @@ from pathlib import Path
 
 # FRED stalls requests that look like a browser, so ask as a plain client.
 FRED = {"User-Agent": "curl/8.5.0", "Accept": "*/*"}
-SEC = {"User-Agent": "layoff-index weekly refresh (github.com/wownicko123/layoff-index)"}
 FIRST_MONTH = "1985-01"
 
 # id, name shown, group, unit, how to compare over a year ("pct" = % change, "diff" = change in level)
@@ -190,7 +192,9 @@ def annual(facts, names, unit="USD"):
     return out
 
 
-def fetch_filings(companies, limit):
+def fetch_filings(companies, limit, contact):
+    # The SEC asks automated readers to name themselves with a contact address.
+    SEC = {"User-Agent": contact}
     tick = json.loads(get("https://www.sec.gov/files/company_tickers.json", SEC))
     cik = {v["ticker"].upper(): int(v["cik_str"]) for v in tick.values()}
     rows, missed = [], []
@@ -263,9 +267,13 @@ def main():
         raise SystemExit("No market series could be fetched and none were saved before.")
     write(out / "markets.json", [info] + rows)
 
+    contact = os.environ.get("SEC_CONTACT", "").strip()
+    if not contact:
+        print("Skipping company filings: no SEC_CONTACT set (a name and email address the SEC can reach).")
+        return
     try:
         companies = json.loads((out / "companies.json").read_text())
-        filings, missed = fetch_filings(companies, a.companies)
+        filings, missed = fetch_filings(companies, a.companies, contact)
         for m in missed:
             print("no filings:", m)
         if filings:
