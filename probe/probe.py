@@ -2,28 +2,23 @@
 import urllib.request, json, time
 from concurrent.futures import ThreadPoolExecutor
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"
-FRED = "NASDAQCOM FEDFUNDS NFCI BAA10Y BAMLH0A0HYM2 T10Y2Y WALCL M2SL USINFO USFIRE CES6054150001 JTU5100HIL JTU5100LDL JTU5200HIL JTU5200LDL BOGZ1FA104122005Q BOGZ1FA103163003Q BOGZ1FA794122005Q USREC SP500 VIXCLS".split()
-J = []
-for s in FRED:
-    J.append((f"fred {s}", f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={s}", {"User-Agent": UA}, None))
-J += [("fred curl-ua", "https://fred.stlouisfed.org/graph/fredgraph.csv?id=FEDFUNDS", {"User-Agent": "curl/8.5.0", "Accept": "*/*"}, None),
-      ("fred txt", "https://fred.stlouisfed.org/data/FEDFUNDS.txt", {"User-Agent": UA}, None),
-      ("fredmd new", "https://www.stlouisfed.org/-/media/project/frbstl/stlouisfed/research/fred-md/monthly/current.csv", {"User-Agent": UA}, None),
-      ("fredmd old", "https://files.stlouisfed.org/files/htdocs/fred-md/monthly/current.csv", {"User-Agent": UA}, None),
-      ("bls v2 get", "https://api.bls.gov/publicAPI/v2/timeseries/data/JTU510000000000000HIL?startyear=2017&endyear=2026", {"User-Agent": UA}, None),
-      ("bls v1 post", "https://api.bls.gov/publicAPI/v1/timeseries/data/", {"User-Agent": UA, "Content-Type": "application/json"},
-       json.dumps({"seriesid": ["JTU510000000000000HIL", "JTU510000000000000LDL", "JTU520000000000000HIL", "JTU520000000000000LDL", "CEU5000000001", "CEU5552000001", "CEU6054150001"], "startyear": "2017", "endyear": "2026"}).encode()),
-      ("bls flat jt", "https://download.bls.gov/pub/time.series/jt/jt.series", {"User-Agent": "layoff-index refresh wownicko123@users.noreply.github.com"}, None),
-      ("chicagofed nfci", "https://www.chicagofed.org/-/media/publications/nfci/nfci-data-series-csv.csv", {"User-Agent": UA}, None),
-      ("treasury", "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/2026/all?type=daily_treasury_yield_curve&field_tdr_date_value=2026&page&_format=csv", {"User-Agent": UA}, None),
-      ("sec tickers", "https://www.sec.gov/files/company_tickers.json", {"User-Agent": "layoff-index refresh wownicko123@users.noreply.github.com"}, None),
-      ("own macro", "https://raw.githubusercontent.com/wownicko123/wownicko123.github.io/main/data/macro-data.js", {"User-Agent": UA}, None),
-      ("shiller gh", "https://raw.githubusercontent.com/datasets/s-and-p-500/main/data/data.csv", {"User-Agent": UA}, None),
-      ("nyfed", "https://markets.newyorkfed.org/api/rates/all/latest.json", {"User-Agent": UA}, None)]
-for s in ["xlk.us", "xlf.us", "amzn.us", "^ndq", "^bkx"]:
-    J.append((f"stooq {s}", f"https://stooq.com/q/d/l/?s={s}&i=m", {"User-Agent": UA}, None))
-for s in ["XLK", "XLF", "%5EIXIC", "%5EBKX", "AMZN", "%5EVIX", "%5ETNX", "HYG", "LQD"]:
-    J.append((f"yahoo {s}", f"https://query1.finance.yahoo.com/v8/finance/chart/{s}?range=max&interval=1mo", {"User-Agent": UA}, None))
+CURL = {"User-Agent": "curl/8.5.0", "Accept": "*/*"}
+FRED = ("NASDAQCOM NASDAQ100 SP500 DJIA NASDAQBANK FEDFUNDS DGS10 T10Y2Y T10Y3M BAA10Y AAA10Y BAMLH0A0HYM2 BAMLC0A0CM NFCI STLFSI4 VIXCLS WALCL M2SL TOTRESNS BUSLOANS "
+        "USINFO USFIRE CES6054150001 CES5051200001 CES5051800001 CES5552000001 CES5552200001 CES3133440001 "
+        "JTU5100HIL JTU5100LDL JTU5100JOL JTU5100QUL JTU5200HIL JTU5200LDL JTU5200JOL JTU5200QUL JTS5100JOL JTS5200JOL JTSJOL JTSLDL JTSQUL JTSHIL "
+        "BOGZ1FA104122005Q BOGZ1FA103163003Q BOGZ1FA794122005Q BOGZ1FA763163005Q BOGZ1FU103163003Q BOGZ1FA103164103Q NCBDBIQ027S CPN3M COMPOUT USREC UNRATE").split()
+J = [(f"fred {s}", f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={s}", CURL, None) for s in FRED]
+for s in ["xlk.us", "amzn.us"]:
+    J.append((f"stooq {s}", f"https://stooq.com/q/d/l/?s={s}&i=m", CURL, None))
+for s in ["XLK", "AMZN", "%5EBKX"]:
+    J.append((f"yahoo1 {s}", f"https://query1.finance.yahoo.com/v8/finance/chart/{s}?range=max&interval=1mo", CURL, None))
+    J.append((f"yahoo2 {s}", f"https://query2.finance.yahoo.com/v8/finance/chart/{s}?period1=0&period2=9999999999&interval=1mo", {"User-Agent": "python-requests/2.32.3", "Accept": "*/*"}, None))
+J += [("nasdaq api", "https://api.nasdaq.com/api/quote/AMZN/historical?assetclass=stocks&fromdate=2000-01-01&todate=2026-12-22&limit=9999", {"User-Agent": UA, "Accept": "application/json, text/plain, */*", "Accept-Language": "en-US,en;q=0.9"}, None),
+      ("nasdaq api curl", "https://api.nasdaq.com/api/quote/XLK/historical?assetclass=etf&fromdate=1998-01-01&todate=2026-12-22&limit=9999", CURL, None),
+      ("fredmd curl", "https://www.stlouisfed.org/-/media/project/frbstl/stlouisfed/research/fred-md/monthly/current.csv", CURL, None),
+      ("sec tickers", "https://www.sec.gov/files/company_tickers.json", {"User-Agent": "layoff-index refresh admin@layoff-index.example"}, None),
+      ("sec frames", "https://data.sec.gov/api/xbrl/frames/us-gaap/ProceedsFromIssuanceOfLongTermDebt/USD/CY2023.json", {"User-Agent": "layoff-index refresh admin@layoff-index.example"}, None),
+      ("sec facts amzn", "https://data.sec.gov/api/xbrl/companyconcept/CIK0001018724/us-gaap/ProceedsFromIssuanceOfLongTermDebt.json", {"User-Agent": "layoff-index refresh admin@layoff-index.example"}, None)]
 def get(j):
     name, u, h, body = j; t = time.time()
     try:
