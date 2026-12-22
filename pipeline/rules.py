@@ -1447,3 +1447,20 @@ STATE_URLS = {'DC': 'https://does.dc.gov/page/industry-closings-and-layoffs-warn
  'MS': 'https://mdes.ms.gov/information-center/warn-information/',
  'NH': 'https://www.nheconomy.com/office-of-workforce-opportunity/employers/layoffs-and-closures-rapid-response',
  'WY': 'https://dws.wyo.gov/dws-division/workforce-centers-and-program-operations/employers/business-expansion-closing-services/'}
+
+# Stock tickers for listed finance and fintech firms that the notices themselves do not carry.
+# name on the page: (ticker, a word that must appear in the SEC's own name for that ticker).
+# The second part is a guard: if a ticker is ever reused by another company, the mismatch is
+# reported and the company is skipped. Firms now owned by a larger group are left out, because
+# the parent's figures would say little about them.
+EXTRA_TICKERS = {
+    'Allstate': ('ALL', 'allstate'), 'MetLife': ('MET', 'metlife'), 'Prudential Financial': ('PRU', 'prudential'),
+    'Genworth / GE Financial': ('GNW', 'genworth'), 'Assurant': ('AIZ', 'assurant'), 'AIG': ('AIG', 'american international'),
+    'CNO / Conseco': ('CNO', 'cno'), 'Aon': ('AON', 'aon'), 'CNA': ('CNA', 'cna'), 'Chubb': ('CB', 'chubb'),
+    'H&R Block': ('HRB', 'block'), 'Pennymac': ('PFSI', 'pennymac'), 'Ocwen': ('ONIT', 'onity'), 'Mr. Cooper / Nationstar': ('COOP', 'cooper'),
+    'Charles Schwab': ('SCHW', 'schwab'), 'Franklin Templeton': ('BEN', 'franklin'), 'T. Rowe Price': ('TROW', 'rowe'),
+    'Western Union': ('WU', 'western union'), 'LPL Financial': ('LPLA', 'lpl'), 'OneMain / Springleaf': ('OMF', 'onemain'),
+    'TransUnion': ('TRU', 'transunion'), 'Visa': ('V', 'visa'), 'BlackRock': ('BLK', 'blackrock'),
+    'LendingClub': ('LC', 'lendingclub'), 'BILL': ('BILL', 'bill'), 'Affirm': ('AFRM', 'affirm'), 'Toast': ('TOST', 'toast'), 'Upstart': ('UPST', 'upstart'),
+    'OceanFirst Bank': ('OCFC', 'oceanfirst'), 'Banc of California': ('BANC', 'banc of california'), 'Fulton Bank': ('FULT', 'fulton'),
+}

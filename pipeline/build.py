@@ -213,6 +213,8 @@ def build_companies(t):
                  first=int(x.y.min()), last=int(x.y.max()))
         if len(tick) and x.grp.iat[0] != "fin":
             o["tk"] = tick.mode().iat[0]
+        elif co in R.EXTRA_TICKERS:
+            o["tk"] = R.EXTRA_TICKERS[co][0]
         if len(sized):
             o["mid"] = float(sized.w.median())
             o["yr"] = round(float((sized.y * sized.w).sum() / sized.w.sum()), 2)

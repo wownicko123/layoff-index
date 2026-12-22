@@ -4,13 +4,13 @@
 Outputs, in --out:
   markets.json  monthly series from FRED (St. Louis Fed), the S&P 500 from Robert
                 Shiller's data, and US recession dates
-  filings.json  yearly figures from SEC filings for the largest listed companies
-                in the index: revenue, cash, debt raised, capital spending, buybacks.
+  filings.json  yearly figures from SEC filings for every company in the index with
+                a stock ticker: revenue, cash, debt raised, capital spending, buybacks.
                 Only when the SEC_CONTACT environment variable holds a name and
                 email address, which the SEC requires of automated readers.
 
 A series that fails to download keeps its previous values, so one outage does
-not empty the page.
+not empty the page. The same goes for a company whose filings cannot be read.
 """
 import argparse
 import csv
@@ -22,6 +22,8 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from pathlib import Path
+
+import rules as R
 
 # FRED stalls requests that look like a browser, so ask as a plain client.
 FRED = {"User-Agent": "curl/8.5.0", "Accept": "*/*"}
@@ -172,8 +174,12 @@ def _year(end):
     return y if m >= 7 else y - 1
 
 
-def annual(facts, names, unit="USD"):
-    """{year: value} from the first tags that have yearly figures; later tags fill gaps."""
+def annual(facts, names, unit="USD", held=False):
+    """{year: value} from the first tags that have yearly figures; later tags fill gaps.
+
+    held=True is for amounts held on the last day of the financial year (cash), which go
+    in the same year as that year's revenue and spending.
+    """
     out = {}
     for name in names:
         seen = {}
@@ -184,7 +190,7 @@ def annual(facts, names, unit="USD"):
                 continue
             if "start" not in f and f.get("fp") != "FY":
                 continue
-            y = _year(f["end"]) if "start" in f else int(f["end"][:4])
+            y = _year(f["end"]) if "start" in f or held else int(f["end"][:4])
             if y not in seen or (f["end"], f.get("filed", "")) > seen[y][0]:
                 seen[y] = ((f["end"], f.get("filed", "")), f["val"])
         for y, (_, v) in seen.items():
@@ -192,40 +198,46 @@ def annual(facts, names, unit="USD"):
     return out
 
 
-def fetch_filings(companies, limit, contact):
+def fetch_filings(companies, limit, contact, old):
+    """Rows for filings.json and a list of what could not be read. `old` holds last week's rows by company."""
     # The SEC asks automated readers to name themselves with a contact address.
     SEC = {"User-Agent": contact}
     tick = json.loads(get("https://www.sec.gov/files/company_tickers.json", SEC))
-    cik = {v["ticker"].upper(): int(v["cik_str"]) for v in tick.values()}
-    rows, missed = [], []
-    for o in [o for o in companies if o.get("tk")][:limit]:
+    listed = {v["ticker"].upper(): (int(v["cik_str"]), v["title"]) for v in tick.values()}
+    guard = {name: word for name, (_, word) in R.EXTRA_TICKERS.items()}
+
+    def one(o):
         tk = o["tk"].upper()
-        if tk not in cik:
-            missed.append(f"{o['c']} ({tk}): no SEC number")
-            continue
+        if tk not in listed:
+            return None, f"{o['c']} ({tk}): no SEC number"
+        cik, title = listed[tk]
+        if o["c"] in guard and guard[o["c"]] not in title.lower():
+            return None, f"{o['c']} ({tk}): the SEC lists this ticker as {title}, so it was skipped"
         try:
-            facts = json.loads(get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik[tk]:010d}.json", SEC))["facts"]
+            facts = json.loads(get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json", SEC))["facts"]
         except Exception as e:  # noqa: BLE001
-            missed.append(f"{o['c']} ({tk}): {type(e).__name__}")
-            continue
+            return old.get(o["c"]), f"{o['c']} ({tk}): {type(e).__name__}" + (", kept last week's figures" if o["c"] in old else "")
         gaap, dei = facts.get("us-gaap", {}), facts.get("dei", {})
-        data = {k: annual(gaap, names) for k, names in TAGS.items()}
+        data = {k: annual(gaap, names, held=k == "cash") for k, names in TAGS.items()}
         data["float"] = annual(dei, ["EntityPublicFloat"])
-        data["staff"] = annual(dei, ["EntityNumberOfEmployees"], unit="pure") or annual(dei, ["EntityNumberOfEmployees"], unit="employee")
         years = sorted({y for d in data.values() for y in d if y >= 2007})
         if len(years) < 3:
-            missed.append(f"{o['c']} ({tk}): too few yearly figures")
-            continue
-        row = dict(k="co", c=o["c"], tk=tk, years=years)
+            return None, f"{o['c']} ({tk}): too few yearly figures"
+        row = dict(k="co", c=o["c"], tk=tk, name=title, years=years)
         for key, d in data.items():
-            if key == "staff":
-                vals = [d.get(y) for y in years]
-            else:
-                vals = [None if d.get(y) is None else round(d[y] / 1e6) for y in years]  # $m
+            vals = [None if d.get(y) is None else round(d[y] / 1e6) for y in years]  # $m
             if sum(v is not None for v in vals) >= 3:
                 row[key] = vals
-        rows.append(row)
-        time.sleep(0.15)
+        time.sleep(0.3)
+        return row, None
+
+    rows, missed = [], []
+    with ThreadPoolExecutor(3) as ex:  # the SEC allows ten requests a second; this stays well under
+        for row, miss in ex.map(one, [o for o in companies if o.get("tk")][:limit]):
+            if row:
+                rows.append(row)
+            if miss:
+                missed.append(miss)
     return rows, missed
 
 
@@ -237,7 +249,7 @@ def write(path, rows):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="docs/data")
-    ap.add_argument("--companies", type=int, default=60)
+    ap.add_argument("--companies", type=int, default=400)
     a = ap.parse_args()
     out = Path(a.out)
     old = {}
@@ -273,7 +285,10 @@ def main():
         return
     try:
         companies = json.loads((out / "companies.json").read_text())
-        filings, missed = fetch_filings(companies, a.companies, contact)
+        was = {}
+        if (out / "filings.json").exists():
+            was = {o["c"]: o for o in json.loads((out / "filings.json").read_text()) if o.get("k") == "co"}
+        filings, missed = fetch_filings(companies, a.companies, contact, was)
         for m in missed:
             print("no filings:", m)
         if filings:
