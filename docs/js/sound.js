@@ -2,11 +2,15 @@
    A playlist plays through and repeats. The music starts on the visitor's first
    click, tap or key press, because browsers only allow sound after that. The Sound
    button is always the visitor's own choice, and switching it off is remembered on
-   this device. The bass drives the galaxies in the background. */
+   this device. The bass drives the galaxies in the background.
+
+   This page and the main site share an address, so they share two things in storage:
+   the on/off choice, and a note of which open page is playing. Only one page plays at
+   a time: when another starts, this one goes quiet. */
 (() => {
   const btn = document.getElementById('soundBtn'), label = document.getElementById('soundLabel');
   if (!btn) return;
-  const PLAYLIST = ['audio/summit-shexpir-remix.mp3', 'audio/shexpir-id-4.mp3'], KEY = 'layoff-index-sound', GESTURES = ['pointerup', 'touchend', 'click', 'keydown'];
+  const PLAYLIST = ['audio/summit-shexpir-remix.mp3', 'audio/shexpir-id-4.mp3'], KEY = 'ng-sound', LIVE = 'ng-sound-playing', ME = Math.random().toString(36).slice(2), GESTURES = ['pointerup', 'touchend', 'click', 'keydown'];
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   let queue = PLAYLIST.slice(), at = 0, audio = null, ctx = null, analyser = null, bins = null, on = false, level = 0, slow = 0, lastBeat = 0, fade = 0, chose = false;
 
@@ -51,8 +55,21 @@
     if (ctx && ctx.state === 'suspended') ctx.resume();
     audio.volume = 0; on = true;
     setState(true, 'Sound on', 'Pause background music');
-    start(refused); fadeTo(0.7);
+    start(refused); fadeTo(0.7); announce();
   }
+  function announce() { try { localStorage.setItem(LIVE, ME + ':' + Date.now()); } catch (e) { /* storage may be unavailable */ } }
+  function giveWay() {
+    if (!on) return;
+    on = false; setState(false, 'Sound off', 'Music is playing in another tab. Press to play it here instead'); fadeTo(0, () => audio.pause());
+  }
+  addEventListener('storage', e => {
+    if (e.key === LIVE && e.newValue && !e.newValue.startsWith(ME + ':')) giveWay();
+    if (e.key === KEY && e.newValue === 'off' && on) turnOff();
+  });
+  /* Leaving for another page stops the music; coming back with the Back button picks it up again. */
+  addEventListener('pagehide', () => { if (audio) audio.pause(); });
+  addEventListener('pageshow', e => { if (!e.persisted || !on) return; if (wanted()) { start(); announce(); } else turnOff(); });
+  try { if (localStorage.getItem('layoff-index-sound') === 'off') localStorage.setItem(KEY, 'off'); localStorage.removeItem('layoff-index-sound'); } catch (e) { /* an earlier version kept its own switch */ }
   const wanted = () => { try { return localStorage.getItem(KEY) !== 'off'; } catch (e) { return true; } };
   const remember = v => { try { if (v) localStorage.removeItem(KEY); else localStorage.setItem(KEY, 'off'); } catch (e) { /* storage may be unavailable */ } };
   function arm() { GESTURES.forEach(g => addEventListener(g, onGesture, true)); }
@@ -72,7 +89,7 @@
     if (p && p.then) p.then(() => {
       if (chose) { if (!on) audio.pause(); return; }
       if (on) return;
-      on = true; setState(true, 'Sound on', 'Pause background music'); fadeTo(0.7);
+      on = true; setState(true, 'Sound on', 'Pause background music'); fadeTo(0.7); announce();
     }).catch(() => {});
     btn.title = 'Music starts with your first click, tap or key press';
     arm();
