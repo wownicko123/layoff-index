@@ -26,8 +26,8 @@ const DIVERGE = [[0, '#e0575b'], [0.25, '#7a3440'], [0.5, '#121831'], [0.75, '#4
 const HEAT = [[0, '#1b2450'], [0.5, '#5468d6'], [0.8, '#b9a36e'], [1, '#ffe0a0']];
 
 const DEF = { group: 'Tech', sector: '', state: '', company: '', from: 1988, to: 2026, gran: 'year', like: 'all', ix: 'linear', map: 'notices', mx: 'markets', view: 'surface', playMode: 'year', speed: '2.5', floor: 'party' };
-const S = { ...DEF, cluster: null, pairA: 'N:Tech', pairB: 'NASDAQCOM', pairAuto: true, dimA: 'Year', dimB: 'Sector', filco: '', filBy: 'sector', filKey: '', filUnit: 'usd', filVar: 'capex', filLag: '0', loadDen: 'POST', pairView: 'lines', filScale: 'log', prismBy: 'workers', cubeView: 'angle' };
-let D = [], ST = [], COV = {}, ASOF = '', Y0 = 1988, Y1 = 2026, END = 0, shown = 50, HIRE = null, MK = null, CL = null, PRES = null, SY = null;
+const S = { ...DEF, cluster: null, pairA: 'N:Tech', pairB: 'NASDAQCOM', pairAuto: true, dimA: 'Year', dimB: 'Sector', filco: '', filBy: 'sector', filKey: '', filUnit: 'usd', filVar: 'capex', filLag: '0', loadDen: 'POST', pairView: 'lines', filScale: 'log', prismBy: 'workers', cubeView: 'angle', worldBy: 'unemp', worldView: 'flat' };
+let D = [], ST = [], COV = {}, ASOF = '', Y0 = 1988, Y1 = 2026, END = 0, shown = 50, HIRE = null, MK = null, CL = null, PRES = null, SY = null, WORLD = null;
 let REC = [['1990-08', '1991-03'], ['2001-04', '2001-11'], ['2008-01', '2009-06'], ['2020-03', '2020-04']];
 const SER = new Map(), RAW = new Map(), FIL = new Map(), P = { on: false, raf: 0, reveal: false, m: 0, f: 0, last: 0 };
 
@@ -370,7 +370,7 @@ function pearson(x, y) {
 }
 /* One family for each stock ticker. A company owned by another (LinkedIn, VMware) shares its owner's filings,
    so its notices are counted with the owner and the owner's money is counted once. */
-let FAM = null;
+let FAM = null, FILT = null;
 function families() {
   if (FAM) return FAM;
   const total = by(D, r => r.c), sectors = new Map(), cluster = new Map(CL ? CL.cos.map(o => [o.c, o.id]) : []), tick = new Map();
@@ -435,6 +435,7 @@ function pFil() {
   const fam = co ? families().find(x => x.names.includes(f.c)) : null, T = tally(co ? [{ f, workers: by(D.filter(r => r.c === f.c), r => r.y) }] : g.list), share = S.filUnit === 'share', c = cutAt(), n = T.years.length;
   const line = (k, name, color, vis) => { const v = share ? T.share[k] : T.sum[k].map(x => x == null ? null : x / 1000); return v.some(x => x != null) && { x: T.years, y: v, name, yaxis: 'y2', mode: 'lines+markers', line: { color, width: 2 }, marker: { size: 5 }, visible: vis ? true : 'legendonly', hovertemplate: share ? '%{y:.1f}% of revenue' : '$%{y:,.1f}bn' }; };
   const label = co ? f.c : g.label;
+  FILT = { T, label };
   $('filingstitle').textContent = `${label}: money raised, held and spent`;
   plot('pFil', reveal([{ type: 'bar', x: T.years, y: T.w, name: 'Workers in layoff notices', marker: { color: 'rgba(125,146,255,.45)' }, hovertemplate: '%{y:,} workers' },
     ...MONEY.filter(m => !share || (m[0] !== 'rev' && m[0] !== 'float')).map(m => line(m[0], m[1], m[2], m[0] !== 'rev' && m[0] !== 'float'))].filter(Boolean)),
@@ -586,8 +587,8 @@ function loadGeo() {
     }
     for (const i of used) { let px = 0, py = 0; for (const [dx, dy] of t.arcs[i]) { px += dx; py += dy; x.push(px * sx + tx); y.push(py * sy + ty); } x.push(null); y.push(null); }
     GEO = { at, x, y, floor };
-    if (onScreen.has('pCube')) pCube();
-    if (onScreen.has('pPrism')) pPrism();
+    if (onScreen.has('pCube')) { pCube(); tell('pCube'); }
+    if (onScreen.has('pPrism')) { pPrism(); tell('pPrism'); }
   }).catch(() => { GEO = null; });
 }
 function pCube() {
@@ -673,6 +674,97 @@ function pPrism() {
   $('prismnote').textContent = `Each state rises with the workers given notice ${S.from === S.to ? 'in ' + S.to : `from ${S.from} to ${S.to}`}${kind ? `, ${RATE[kind][0]} in ${S.to}` : ''}. Heights use a square-root scale so smaller states still show. ${kind === 'pergdp' && S.to < 1997 ? 'State GDP begins in 1997, so earlier years are flat. ' : ''}Hover for population and GDP. Click a state to filter to it.`;
 }
 
+/* ---------- the world: unemployment for the firing side, job postings for the hiring side ---------- */
+/* No other country publishes layoff notices as US states do, so the world view rests on two measures that compare across borders. */
+const WSCALE = { unemp: [[0, '#121831'], [.35, '#33428f'], [.7, '#d98a6a'], [1, '#f1d28c']] };
+const WMEAS = {
+  unemp: { name: 'Unemployment rate', unit: '%', fmt: v => v.toFixed(1) + '%', zmin: 2, zmax: 14, scale: WSCALE.unemp },
+  uchg: { name: 'Change in the unemployment rate over a year', unit: 'points', fmt: v => (v > 0 ? '+' : '') + v.toFixed(1) + ' points', zmin: -2, zmax: 2, scale: DIVERGE, flip: true },
+  posts: { name: 'Job postings', unit: 'Feb 2020 = 100', fmt: v => v.toFixed(0), zmin: 50, zmax: 150, scale: DIVERGE },
+  balance: { name: 'Hire/fire balance', unit: 'Feb 2020 = 100', fmt: v => v.toFixed(0), zmin: 50, zmax: 150, scale: DIVERGE }
+};
+/* Which postings line stands for hiring: software for tech, banking for finance, all jobs otherwise or where a country has no split. */
+const postKey = () => S.group === 'Tech' ? 'soft' : S.group === 'Finance' ? 'bank' : 'all';
+const postName = () => S.group === 'Tech' ? 'software development' : S.group === 'Finance' ? 'banking and finance' : 'all';
+function worldSeries(code, kind) {              // { i0, v } by month for one country, or null
+  const key = kind + (kind === 'posts' || kind === 'balance' ? postKey() : ''), o = WORLD.get(code);
+  if (!o) return null;
+  if (o._s && key in o._s) return o._s[key];
+  let out = null;
+  const u = o.u, p = o.p && o.p[postKey()], j0 = HIRE ? mi(HIRE.info.months[0]) : 0;
+  if (kind === 'unemp' && u) out = u;
+  else if (kind === 'uchg' && u) out = { i0: u.i0, v: u.v.map((x, i) => x == null || u.v[i - 12] == null ? null : Math.round((x - u.v[i - 12]) * 100) / 100) };
+  else if (kind === 'posts' && p) out = { i0: j0, v: p };
+  else if (kind === 'balance' && p && u) { const ref = at(u, mi('2020-02')); if (ref) out = { i0: j0, v: p.map((x, i) => { const r = at(u, j0 + i); return x == null || !r ? null : x / (r / ref); }) }; }
+  (o._s || (o._s = {}))[key] = out;
+  return out;
+}
+/* The figure for the month in view. Countries report late, so the latest figure within six months stands in. */
+const worldAt = (code, kind, i) => { const s = worldSeries(code, kind), a = s && lastAt(s, i); return a && i - a[0] <= 6 ? a : null; };
+let GEOW = null;
+function loadWorld() {
+  if (GEOW !== null) return;
+  GEOW = false;
+  fetch('topojson/world_110m.json').then(r => r.json()).then(t => {
+    const [sx, sy] = t.transform.scale, [tx, ty] = t.transform.translate, at = {}, x = [], y = [];
+    for (const g of t.objects.countries.geometries) if (g.properties && g.properties.ct) at[g.id] = g.properties.ct;
+    for (const arc of t.arcs) { let px = 0, py = 0, jump = false, last = null; for (const [dx, dy] of arc) { px += dx; py += dy; const lon = px * sx + tx, lat = py * sy + ty; if (last != null && Math.abs(lon - last) > 180) { x.push(null); y.push(null); } x.push(lon); y.push(lat); last = lon; } x.push(null); y.push(null); }
+    GEOW = { at, x, y };
+    if (onScreen.has('pWorld')) { pWorld(); tell('pWorld'); }
+  }).catch(() => { GEOW = null; });
+}
+function pWorld() {
+  if (!WORLD) return message('pWorld', 'World data is not loaded');
+  const kind = S.worldBy, M = WMEAS[kind], i = inView(), rows = [...WORLD.values()].map(o => ({ o, a: worldAt(o.code, kind, i) })).filter(r => r.a), n = rows.length;
+  const what = kind === 'posts' ? `Job postings on Indeed for ${postName()} jobs, with February 2020 as 100` : kind === 'balance' ? `Job postings for ${postName()} jobs divided by the unemployment rate, with February 2020 as 100. Above 100, hiring is stronger for the number out of work than it was then`
+    : kind === 'uchg' ? 'The change in the unemployment rate over 12 months, in percentage points. Red is rising' : 'The share of the labour force out of work, seasonally adjusted';
+  $('worldnote').textContent = `${what}. ${n} countries have a figure for ${monthName(i)}${kind === 'posts' || kind === 'balance' ? `; job postings begin in 2020 and cover ${S.group === 'Both' ? 'ten countries' : 'six countries for this kind of work (choose Both at the top for all jobs in ten)'}` : ''}. ${S.worldView === 'cube' ? 'Each bubble is one country in one year, sized by its unemployment rate and coloured by the measure chosen. ' : ''}Countries without a comparable monthly figure are left dark.`;
+  if (S.worldView === 'cube') return worldCube(kind, M, i);
+  const text = rows.map(r => { const u = worldAt(r.o.code, 'unemp', i), p = worldAt(r.o.code, 'posts', i), c = worldAt(r.o.code, 'uchg', i);
+    return `${esc(r.o.name)}, ${monthName(r.a[0])}<br>${M.name}: ${M.fmt(r.a[1])}${u ? `<br>Unemployment ${u[1].toFixed(1)}%${c ? `, ${c[1] > 0 ? 'up' : c[1] < 0 ? 'down' : 'unchanged'}${c[1] ? ' ' + Math.abs(c[1]).toFixed(1) + ' points' : ''} on a year earlier` : ''}` : ''}${p ? `<br>Job postings ${p[1].toFixed(0)} (Feb 2020 = 100)` : ''}`; });
+  const globe = S.worldView === 'globe';
+  plot('pWorld', [{ type: 'choropleth', locationmode: 'ISO-3', locations: rows.map(r => r.o.code), z: rows.map(r => r.a[1]), text, hovertemplate: '%{text}<extra></extra>', colorscale: M.scale, reversescale: !!M.flip, zmin: M.zmin, zmax: M.zmax,
+    colorbar: { orientation: 'h', y: -.06, thickness: 8, len: .6, outlinewidth: 0, title: { text: M.unit, side: 'top', font: { size: 11 } } }, marker: { line: { color: '#04050b', width: .6 } } }],
+  LAY({ margin: { l: 0, r: 0, t: 0, b: 34 }, uirevision: 'world' + S.worldView, dragmode: globe ? 'pan' : false, geo: { projection: globe ? { type: 'orthographic', rotation: { lon: -20, lat: 28 }, scale: .92 } : { type: 'natural earth' }, ...(globe ? { center: { lon: -20, lat: 28 }, lonaxis: { range: [-180, 180] } } : {}), bgcolor: 'rgba(0,0,0,0)', showframe: globe, framecolor: '#2f3759',
+    showland: true, landcolor: '#0b0f20', showocean: globe, oceancolor: '#05070f', showlakes: false, showcountries: true, countrycolor: '#2f3759', coastlinecolor: '#3b456e', lataxis: { range: globe ? [-90, 90] : [-56, 84] } } }));
+}
+/* The world laid flat with time rising through it: one bubble for each country and year. */
+function worldCube(kind, M, i) {
+  loadWorld();
+  if (!GEOW) return message('pWorld', GEOW === false ? 'Loading the map' : 'The map did not load');
+  const y1 = Math.floor(i / 12), first = kind === 'posts' || kind === 'balance' ? 2020 : 1990, base = first - 1.5, X = [], Y = [], Z = [], C = [], Sz = [], T = [];
+  for (const o of WORLD.values()) { const ct = GEOW.at[o.code]; if (!ct) continue;
+    for (let y = first; y <= y1; y++) { const avg = k => { const s = worldSeries(o.code, k); if (!s) return null; let t = 0, n = 0; for (let m = y * 12; m <= Math.min(i, y * 12 + 11); m++) { const v = at(s, m); if (v != null) { t += v; n++; } } return n ? t / n : null; };
+      const v = avg(kind), u = avg('unemp'); if (v == null) continue;
+      X.push(ct[0]); Y.push(ct[1]); Z.push(y); C.push(v); Sz.push(u == null ? 6 : Math.max(4, Math.min(26, u * 1.5))); T.push(`${esc(o.name)}, ${y}<br>${M.name}: ${M.fmt(v)}${u == null ? '' : `<br>Unemployment ${u.toFixed(1)}%`}`); } }
+  const flat = { visible: false, showgrid: false, zeroline: false, showbackground: false, title: { text: '' }, showticklabels: false, showspikes: false };
+  plot('pWorld', [{ type: 'scatter3d', mode: 'lines', x: GEOW.x, y: GEOW.y, z: GEOW.x.map(v => v == null ? null : base), line: { color: '#5a67a8', width: 2 }, hoverinfo: 'skip' },
+    { type: 'scatter3d', mode: 'markers', x: X, y: Y, z: Z, text: T, hovertemplate: '%{text}<extra></extra>', marker: { size: Sz, color: C, colorscale: M.scale, reversescale: !!M.flip, cmin: M.zmin, cmax: M.zmax, opacity: .85, line: { width: 0 }, colorbar: { thickness: 8, len: .5, outlinewidth: 0, title: { text: M.unit, font: { size: 11 } } } } }],
+  LAY({ showlegend: false, margin: { l: 0, r: 0, t: 0, b: 0 }, uirevision: 'worldcube', scene: { xaxis: { ...flat, range: [-170, 180] }, yaxis: { ...flat, range: [-58, 84] },
+    zaxis: { range: [base, Y1 + 1], dtick: 5, tick0: 1990, tickformat: 'd', title: { text: '' }, gridcolor: '#232b4d', color: '#969fc4', showbackground: false, zeroline: false },
+    camera: { eye: { x: -0.5, y: -2.0, z: 0.9 }, center: { x: 0, y: 0, z: -0.12 } }, aspectmode: 'manual', aspectratio: { x: 2.2, y: 1, z: 1.15 } } }));
+}
+function pWorldLines() {
+  if (!WORLD) return message('pWorldLines', 'World data is not loaded');
+  const kind = S.worldBy, M = WMEAS[kind], lead = ['USA', 'GBR', 'DEU', 'FRA', 'JPN', 'CAN', 'AUS', 'ESP', 'ITA', 'NLD', 'IRL', 'KOR'], tr = [];
+  $('worldlinestitle').textContent = `${M.name}, country by country`;
+  [...WORLD.values()].sort((a, b) => (lead.indexOf(a.code) + 99) % 99 - (lead.indexOf(b.code) + 99) % 99 || a.name.localeCompare(b.name)).forEach((o, k) => { const s = worldSeries(o.code, kind); if (!s) return; const i0 = Math.max(s.i0, mi('1990-01'));
+    tr.push({ x: s.v.slice(i0 - s.i0).map((_, j) => im(i0 + j) + '-01'), y: s.v.slice(i0 - s.i0), name: o.name, mode: 'lines', line: { width: o.code === 'USA' ? 3 : 1.6, color: CLCOL[k % CLCOL.length] }, visible: lead.includes(o.code) ? true : 'legendonly', hovertemplate: M.fmt(0).includes('%') ? '%{y:.1f}%' : '%{y:.1f}' }); });
+  if (!tr.length) return message('pWorldLines', 'No country has this measure');
+  const start = tr.reduce((m, t) => t.x[0] < m ? t.x[0] : m, '9999');
+  plot('pWorldLines', reveal(tr), LAY({ hovermode: 'x unified', shapes: [...bands(start.slice(0, 7)), ...(kind === 'posts' || kind === 'balance' ? [{ type: 'line', xref: 'paper', x0: 0, x1: 1, yref: 'y', y0: 100, y1: 100, line: { color: '#969fc4', width: 1, dash: 'dot' } }] : [])],
+    legend: { orientation: 'h', x: 0, y: 1.02, yanchor: 'bottom', font: { color: '#c3c9e6', size: 11 } }, xaxis: AX({ type: 'date', hoverformat: '%b %Y' }), yaxis: AX({ title: { text: M.unit }, fixedrange: true }) }));
+}
+const nth = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+const WORLDMSG = {
+  pWorld: () => { if (!WORLD) return ''; const kind = S.worldBy, M = WMEAS[kind], i = inView(), r = [...WORLD.values()].map(o => [o.name, worldAt(o.code, kind, i)]).filter(e => e[1]).sort((a, b) => b[1][1] - a[1][1]); if (r.length < 2) return 'Too few countries have a figure for this month.';
+    const up = [...WORLD.values()].map(o => worldAt(o.code, 'uchg', i)).filter(Boolean), rising = up.filter(a => a[1] > 0).length, us = r.findIndex(e => e[0] === 'United States'), hi = r[0], lo = r[r.length - 1], f = e => M.fmt(e[1][1]);
+    const lead = kind === 'unemp' ? `unemployment is highest in ${hi[0]} (${f(hi)}) and lowest in ${lo[0]} (${f(lo)})` : kind === 'uchg' ? `unemployment has risen most over the year in ${hi[0]} (${f(hi)}) and fallen most in ${lo[0]} (${f(lo)})`
+      : kind === 'posts' ? `job postings for ${postName()} jobs are strongest against February 2020 in ${hi[0]} (${f(hi)}) and weakest in ${lo[0]} (${f(lo)})` : `hiring is strongest for the number out of work in ${hi[0]} (${f(hi)}) and weakest in ${lo[0]} (${f(lo)})`;
+    return `${i === END ? 'On the latest figures, ' : `In ${monthName(i)}, `}${lead}${us > 0 && us < r.length - 1 ? `; the United States is at ${f(r[us])}, the ${nth(us + 1)} highest of ${r.length}` : ''}. Unemployment is higher than a year earlier in ${rising} of ${up.length} countries.`; },
+  pWorldLines: () => { const M = WMEAS[S.worldBy], L = lines('pWorldLines').map(t => [t.name, tail(t)]).filter(e => e[1]).sort((a, b) => b[1][1] - a[1][1]); return L.length < 2 ? '' : `Of the countries shown, ${L[0][0]} is highest at ${M.fmt(L[0][1][1])} and ${L[L.length - 1][0]} lowest at ${M.fmt(L[L.length - 1][1][1])}. Click a name in the legend to add or remove a country.`; }
+};
+
 /* ---------- cross any two dimensions ---------- */
 const DIMS = { Year: r => r.y, Sector: r => r.g, State: r => r.s, Company: r => r.c, City: r => r.p ? r.p + ', ' + r.s : null, 'Kind of cut': r => r.t === 'Closure' ? 'Site closure' : r.t ? 'Layoff' : 'Not stated' };
 function dimKeys(name, R, n = 20, from = S.from) {
@@ -734,24 +826,96 @@ function rows(R) {
   $('more').hidden = R.length <= shown;
 }
 
+/* ---------- the key message under each chart ---------- */
+/* One or two plain sentences worked out from whatever is in view, so they change with the filters and the player. */
+function say(id, text) {
+  let e = $('k-' + id);
+  if (!e) { e = document.createElement('p'); e.id = 'k-' + id; e.className = 'msg'; $(id).after(e); }
+  if (e.textContent !== text) e.textContent = text || '';
+  e.hidden = !text;
+}
+const inView = () => { const c = cutAt(); return c == null ? END : c; };
+const versus = (a, b) => Math.round(a) > Math.round(b) ? 'up from' : Math.round(a) < Math.round(b) ? 'down from' : 'level with';
+const peakTo = (s, end) => { let k = -1; for (let i = s.i0; i <= Math.min(end, s.i0 + s.v.length - 1); i++) { const v = s.v[i - s.i0]; if (v != null && (k < 0 || v > s.v[k - s.i0])) k = i; } return k < 0 ? null : [k, s.v[k - s.i0]]; };
+const lines = id => ($(id).data || []).filter(t => t.name && t.opacity !== 0 && t.visible !== 'legendonly' && t.type !== 'bar' && t.x && t.x.length);
+const tail = t => { for (let i = t.y.length - 1; i >= 0; i--) if (t.y[i] != null) return [i, t.y[i]]; return null; };
+const num = v => Math.abs(v) >= 100 ? fmt(v) : Math.abs(v) >= 10 ? v.toFixed(0) : v.toFixed(1);
+const MSG = {
+  pPower: () => ['Tech', 'Finance'].map(G => { const s = SER.get('PW:' + G), a = s && lastAt(s, inView()); if (!a) return ''; const b = at(s, a[0] - 12);
+    return `${G} is ${a[1] >= 60 || a[1] <= 40 ? 'an ' : ''}${verdict(a[1]).toLowerCase()} at ${a[1].toFixed(0)} out of 100 in ${monthName(a[0])}${b == null ? '' : `, ${versus(a[1], b)} ${b.toFixed(0)} a year earlier`}.`; }).filter(Boolean).join(' '),
+  pRatio: () => ['Tech', 'Finance'].map(G => { const s = SER.get('HL:' + G), a = s && lastAt(s, inView()); if (!a) return ''; const ok = s.v.filter(x => x != null), mean = ok.reduce((t, x) => t + x, 0) / ok.length;
+    return `${G}: ${a[1].toFixed(1)} hires for each layoff in ${monthName(a[0])}, against ${mean.toFixed(1)} on average since 2001.`; }).filter(Boolean).join(' '),
+  pIndex: () => ['Tech', 'Finance'].map(G => { const s = SER.get('N:' + G), a = lastAt(s, inView()), p = peakTo(s, inView()); if (!a || !p || !p[1]) return '';
+    return a[0] === p[0] ? `${G}: ${fmt(a[1])} workers given notice in the 12 months to ${monthName(a[0])}, the most on record so far.` : `${G}: ${fmt(a[1])} workers given notice in the 12 months to ${monthName(a[0])}, ${(a[1] / p[1] * 100).toFixed(0)}% of the high of ${fmt(p[1])} in ${monthName(p[0])}.`; }).filter(Boolean).join(' '),
+  pTime: () => { const last = cutAt() == null ? Y1 : S.to, m = by(D.filter(r => hit(r, 'year') && r.y <= last), r => r.y), t = top(m, 1)[0]; if (!t) return '';
+    const now = m.get(last) || 0; return t[0] === last ? `${last} is the heaviest year so far, with ${fmt(now)} workers given notice.` : `${last} has ${fmt(now)} workers given notice, ${(now / t[1] * 100).toFixed(0)}% of the heaviest year so far, ${t[0]} (${fmt(t[1])}).`; },
+  pMap: () => { const t = ($('pMap').data || [])[0]; if (!t) return ''; const name = new Map(ST.map(x => [x.code, x.name]));
+    if (S.map === 'notices') { const m = by(D.filter(r => hit(r, 'state')), r => r.s), a = top(m, 3), all = [...m.values()].reduce((x, y) => x + y, 0); if (!a.length) return 'No notices in view.';
+      return `${name.get(a[0][0]) || a[0][0]} has the most workers given notice, ${fmt(a[0][1])} or ${(a[0][1] / all * 100).toFixed(0)}% of the total in view. The top three states hold ${(a.reduce((x, e) => x + e[1], 0) / all * 100).toFixed(0)}%.`; }
+    const z = t.locations.map((c, i) => [c, t.z[i]]).filter(e => e[1] != null).sort((x, y) => y[1] - x[1]); if (!z.length || !z[0][1]) return '';
+    return S.map === 'postings' ? `Job postings are highest against February 2020 in ${name.get(z[0][0])} (${z[0][1].toFixed(0)}) and lowest in ${name.get(z[z.length - 1][0])} (${z[z.length - 1][1].toFixed(0)}).`
+      : `${name.get(z[0][0])} is highest on this measure at ${num(z[0][1])}, then ${z.slice(1, 3).map(e => `${name.get(e[0])} (${num(e[1])})`).join(' and ')}.`; },
+  pTop: () => { const m = by(D.filter(r => hit(r, 'co')), r => r.c), a = top(m, 5), all = [...m.values()].reduce((x, y) => x + y, 0); if (!a.length) return '';
+    return `${a[0][0]} leads with ${fmt(a[0][1])} workers given notice. The top five employers account for ${(a.reduce((x, e) => x + e[1], 0) / all * 100).toFixed(0)}% of the total in view.`; },
+  pLag: () => { const A = SER.get(S.pairA), B = SER.get(S.pairB), o = A && B && best(A, B, 12); if (!o) return ''; const a = A.name.split(',')[0], b = B.name.split(',')[0];
+    return `The link is strongest (${o.r.toFixed(2)}) ${o.k === 0 ? 'with no gap between them' : o.k > 0 ? `when ${b} moves ${o.k} months before ${a}` : `when ${a} moves ${-o.k} months before ${b}`}.`; },
+  pPath: () => { const t = ($('pPath').data || [])[1]; return t && t.text ? `The gold dot is ${t.text[0]}. Follow the trail back from it to see how the two have moved together.` : ''; },
+  pMatrix: () => { const t = ($('pMatrix').data || [])[0]; if (!t || !t.z) return ''; let b = null;
+    t.z.forEach((row, i) => row.forEach((v, j) => { if (v != null && (!b || Math.abs(v) > Math.abs(b[0]))) b = [v, i, j]; })); if (!b) return '';
+    const cd = t.customdata && t.customdata[b[1]] && t.customdata[b[1]][b[2]], row = cd && cd.length > 3 ? cd[2] : t.y && t.y[b[1]], colm = cd && cd.length > 3 ? cd[3] : t.x && t.x[b[2]];
+    return t.type === 'surface' ? `The tallest ridge is ${t.text[b[1]][b[2]].replace('<br>', ', ')}: ${b[0].toFixed(2)}.` : `The strongest link in the grid is ${row} with ${colm}: ${b[0].toFixed(2)}, ${b[0] > 0 ? 'so they tend to move together' : 'so they tend to move in opposite directions'}.`; },
+  pFil: () => { if (!FILT) return ''; const { T, label } = FILT, last = cutAt() == null ? T.years.length - 1 : T.years.indexOf(Math.min(S.to, T.years[T.years.length - 1])); if (last < 1) return '';
+    const cx = T.share.capex[last], c5 = T.share.capex[Math.max(0, last - 5)], g = T.g.rev[last], y = T.years[last];
+    return `${label}, ${y}: ${fmt(T.w[last])} workers given notice while revenue was ${pct(g)}${cx == null ? '' : ` and capital spending took ${cx.toFixed(1)}% of revenue${c5 == null ? '' : `, ${versus(cx * 10, c5 * 10)} ${c5.toFixed(1)}% in ${T.years[Math.max(0, last - 5)]}`}`}.`; },
+  pFilCmp: () => { const L = lines('pFilCmp').map(t => [t.name, tail(t), t]).filter(e => e[1]); if (L.length < 2) return ''; const yr = Math.max(...L.map(e => e[2].x[e[1][0]])), now = L.filter(e => e[2].x[e[1][0]] === yr).sort((a, b) => b[1][1] - a[1][1]);
+    return now.length < 2 ? '' : `${MEASURES.find(m => m[0] === S.filVar)[1]}: in ${yr}, ${now[0][0]} is highest at ${num(now[0][1][1])} and ${now[now.length - 1][0]} lowest at ${num(now[now.length - 1][1][1])} (${$('pFilCmp').layout.yaxis.title.text.replace(/^[A-Z]/, c => c.toLowerCase())}).`; },
+  pFilMx: () => { const t = ($('pFilMx').data || [])[0]; if (!t || !t.z) return ''; let b = null; t.z.forEach((row, i) => row.forEach((v, j) => { if (v != null && (!b || Math.abs(v) > Math.abs(b[0]))) b = [v, i, j]; })); if (!b) return '';
+    return `The strongest link is ${t.y[b[1]]} with ${t.x[b[2]].toLowerCase()}: ${b[0].toFixed(2)}. ${b[0] > 0 ? 'Layoffs and that measure tend to rise together' : 'Layoffs tend to rise in years when that measure falls'}${S.filLag === '1' ? ', a year apart' : ''}.`; },
+  pLoad: () => lines('pLoad').map(t => { const a = tail(t); if (!a) return ''; let k = 0; t.y.forEach((v, i) => { if (v != null && v > (t.y[k] == null ? -1 : t.y[k])) k = i; });
+    const mon = x => MON[+x.slice(5, 7) - 1] + ' ' + x.slice(0, 4); return `${t.name} stands at ${num(a[1])} in ${mon(t.x[a[0]])}, against a high of ${num(t.y[k])} in ${mon(t.x[k])}.`; }).join(' '),
+  pStrip: () => { const t = ($('pStrip').data || [])[0]; if (!t) return ''; let j = t.x.length - 1; while (j >= 0 && t.z.every(r => r[j] == null)) j--; if (j < 0) return '';
+    const col = t.z.map(r => r[j]).filter(v => v != null), n = k => col.filter(v => v === k).length;
+    const parts = [[1, 'cutting while sales and investment grew'], [2, 'cutting and holding back investment'], [3, 'cutting as sales fell'], [0, 'in a lighter year for layoffs']].filter(e => n(e[0])).map(e => `${n(e[0])} ${n(e[0]) === 1 ? 'was' : 'were'} ${e[1]}`);
+    return `In ${t.x[j]}, of ${col.length} groups, ${parts.join(', ')}.`; },
+  pHire: () => { if (!HIRE) return ''; const s = SER.get(S.group === 'Finance' ? 'P:Banking & Finance' : 'P:Software Development'), a = s && lastAt(s, inView()), p = s && peakTo(s, inView()); if (!a || !p) return '';
+    return `${s.name.replace('Job postings, ', '').replace(/^./, c => c.toUpperCase())} postings stand at ${a[1].toFixed(0)} in ${monthName(a[0])}, with February 2020 as 100${a[0] === p[0] ? ', their highest so far' : `: ${((1 - a[1] / p[1]) * 100).toFixed(0)}% below their high of ${p[1].toFixed(0)} in ${monthName(p[0])}`}.`; },
+  pRoles: () => { const t = ($('pRoles').data || [])[0]; if (!t || !t.x || !t.x.length) return ''; const n = t.x.length - 1;
+    return `Over the past year postings rose most for ${t.y[n].toLowerCase()} (${t.x[n] >= 0 ? '+' : ''}${t.x[n].toFixed(0)}%) and fell most for ${t.y[0].toLowerCase()} (${t.x[0].toFixed(0)}%). ${t.x.filter(v => v < 0).length} of ${t.x.length} kinds of work have fewer postings than a year ago.`; },
+  pKind: () => { const R = D.filter(r => hit(r) && r.w && r.t), all = sum(R), shut = sum(R.filter(r => r.t === 'Closure')); return all ? `Where the notice says which, ${(shut / all * 100).toFixed(0)}% of workers in view lost their jobs to a site closing and the rest to cuts at sites that stayed open.` : ''; },
+  pCube: () => { const R = D.filter(r => hit(r, 'year') && r.y <= S.to && r.w), m = by(R, r => r.s + '|' + r.y), t = top(m, 1)[0]; if (!t) return ''; const [c, y] = t[0].split('|'), name = new Map(ST.map(x => [x.code, x.name]));
+    return `By ${S.to}, ${new Set(R.map(r => r.s)).size} states have notices in view. The heaviest single state and year is ${name.get(c) || c} in ${y}, with ${fmt(t[1])} workers.`; },
+  pPrism: () => { const m = by(D.filter(r => hit(r, 'state')), r => r.s), a = top(m, 3), all = [...m.values()].reduce((x, y) => x + y, 0), name = new Map(ST.map(x => [x.code, x.name])); if (!a.length) return 'No notices in view.';
+    return `${name.get(a[0][0]) || a[0][0]} stands tallest with ${fmt(a[0][1])} workers, ${(a[0][1] / all * 100).toFixed(0)}% of the total in view; the top three states hold ${(a.reduce((x, e) => x + e[1], 0) / all * 100).toFixed(0)}%.${S.from !== S.to ? ' These heights add up every year in view, so the ground can only rise. Set the player to Each year to see where each wave landed.' : ''}`; },
+  pCross: () => { const t = ($('pCross').data || [])[0]; if (!t) return ''; if (t.type === 'treemap') { let k = -1; t.parents.forEach((q, i) => { if (q === '' && (k < 0 || t.values[i] > t.values[k])) k = i; }); return k < 0 ? '' : `${t.labels[k]} is the largest block, with ${fmt(t.values[k])} workers.`; }
+    const z = t.type === 'heatmap' ? t.customdata : t.z; let b = null; z.forEach((row, i) => row.forEach((v, j) => { if (v && (!b || v > b[0])) b = [v, i, j]; })); if (!b) return '';
+    const lab = t.type === 'heatmap' ? `${t.y[b[1]]} and ${t.x[b[2]]}` : t.text[b[1]][b[2]].replace(' · ', ' and ');
+    return `The highest point is ${lab}, with ${fmt(b[0])} workers.`; },
+  pClus: () => { if (!CL) return ''; const g = [...CL.groups].sort((a, b) => b.w - a.w)[0]; return `The largest group is "${g.label.toLowerCase()}": ${g.n} companies and ${fmt(g.w)} workers, led by ${g.top.slice(0, 3).join(', ')}.`; },
+  pDots: () => { const A = ($('pDots').data || []).flatMap(t => t.y || []); if (!A.length) return ''; const R = D.filter(r => r.w && (cutAt() == null ? hit(r) : hit(r, 'year') && r.y <= S.to)), big = R.reduce((m, r) => !m || r.w > m.w ? r : m, null), ws = R.map(r => r.w).sort((a, b) => a - b);
+    return big ? `The largest notice in view is ${big.c} in ${big.s}, ${day(big.d)}: ${fmt(big.w)} workers. Half of all notices cover ${fmt(ws[ws.length >> 1])} workers or fewer.` : ''; }
+};
+
+Object.assign(MSG, WORLDMSG);
+
 /* ---------- drawing only what is on screen ---------- */
 /* While the player runs, 'line' charts are redrawn every month and 'light' charts every year; the rest wait until play stops. */
 const CHARTS = [
   ['pPower', pPower, 'line'], ['pRatio', pRatio, 'line'], ['pIndex', pIndex, 'line'], ['pTime', pTime, 'light'], ['pMap', pMap, 'light'], ['pTop', pTop, 'light'],
   ['pPair', pPair, 'line'], ['pLag', pLag, ''], ['pPath', pPath, 'line'], ['pMatrix', pMatrix, ''], ['pFil', pFil, 'light'], ['pFilCmp', pFilCmp, 'light'], ['pFilMx', pFilMx, ''], ['pLoad', pLoad, 'line'], ['pQuad', pQuad, 'light'], ['pStrip', pStrip, 'light'], ['pHire', pHire, 'line'], ['pRoles', pRoles, ''], ['pKind', pKind, 'light'],
-  ['pCube', pCube, 'light'], ['pPrism', pPrism, 'light'], ['pCross', pCross, 'light'], ['pClus', pClus, 'light'], ['pDots', pDots, 'light']];
+  ['pCube', pCube, 'light'], ['pPrism', pPrism, 'light'], ['pWorld', pWorld, 'light'], ['pWorldLines', pWorldLines, 'line'], ['pCross', pCross, 'light'], ['pClus', pClus, 'light'], ['pDots', pDots, 'light']];
 const onScreen = new Set(), stale = new Set();
+const tell = id => { if (MSG[id]) { let text = ''; try { text = MSG[id]() || ''; } catch (e) { text = ''; } say(id, text); } };
 const watcher = new IntersectionObserver(es => es.forEach(e => {
   if (!e.isIntersecting) return onScreen.delete(e.target.id);
   onScreen.add(e.target.id);
-  if (stale.delete(e.target.id)) CHARTS.find(c => c[0] === e.target.id)[1]();
+  if (stale.delete(e.target.id)) { CHARTS.find(c => c[0] === e.target.id)[1](); tell(e.target.id); }
 }), { rootMargin: '250px' });
 function draw(level) {                // level: undefined = everything, 'year' or 'month' = a player step
   for (const [id, fn, mode] of CHARTS) {
     if ($(id).closest('[hidden]')) continue;
     if (level && (!mode || (level === 'month' && mode !== 'line'))) continue;
     if (!onScreen.has(id)) { stale.add(id); continue; }
-    fn();
+    fn(); tell(id);
   }
 }
 function controls() {
@@ -802,7 +966,7 @@ function play() {
 /* ---------- start ---------- */
 const need = u => fetch(u).then(r => { if (!r.ok) throw Error(u); return r.json(); });
 const maybe = u => fetch(u).then(r => r.ok ? r.json() : null).catch(() => null);
-Promise.all([need('data/notices.json'), need('data/meta.json'), maybe('data/clusters.json'), maybe('data/hiring.json'), maybe('data/markets.json'), maybe('data/filings.json'), maybe('data/president.json'), maybe('data/stateyear.json')]).then(([n, m, cl, hi, mk, fil, pres, sy]) => {
+Promise.all([need('data/notices.json'), need('data/meta.json'), maybe('data/clusters.json'), maybe('data/hiring.json'), maybe('data/markets.json'), maybe('data/filings.json'), maybe('data/president.json'), maybe('data/stateyear.json'), maybe('data/world.json')]).then(([n, m, cl, hi, mk, fil, pres, sy, wd]) => {
   ASOF = m.find(x => x.k === 'asof').v; Y1 = +ASOF.slice(0, 4); DEF.to = S.to = Y1; END = mi(ASOF.slice(0, 7));
   D = n; D.forEach(r => { r.y = +r.d.slice(0, 4); r.G = FIN.includes(r.g) ? 'Finance' : 'Tech'; });
   m.filter(x => x.k === 'cov').forEach(x => { COV[x.y] = x.v; }); ST = m.filter(x => x.k === 'state');
@@ -812,6 +976,15 @@ Promise.all([need('data/notices.json'), need('data/meta.json'), maybe('data/clus
   if (fil) fil.filter(x => x.k === 'co').forEach(x => FIL.set(x.c, x));
   if (pres) { const info = pres.find(x => x.k === 'info'); PRES = { ix: new Map(info.states.map((c, i) => [c, i])), el: pres.filter(x => x.k === 'election').sort((a, b) => a.y - b.y) }; }
   if (sy) SY = new Map(sy.filter(x => x.k === 'state').map(x => [x.code, x]));
+  /* one entry for each country: u is its unemployment rate by month, p its job postings */
+  if (wd || (hi && hi.some(x => x.k === 'country'))) { WORLD = new Map();
+    (wd || []).filter(x => x.k === 'country').forEach(x => WORLD.set(x.code, { code: x.code, name: x.name, u: { i0: mi(x.start), v: x.v } }));
+    (hi || []).filter(x => x.k === 'country').forEach(x => { const o = WORLD.get(x.code) || { code: x.code, name: x.name }; o.p = { all: x.all, soft: x.soft, bank: x.bank }; WORLD.set(x.code, o); });
+    /* the OECD's copy of the US rate can run a year late, so the US uses its own official monthly rate */
+    const un = MK && MK.series.find(x => x.id === 'UNRATE'), us = WORLD.get('USA');
+    if (un && us) us.u = { i0: mi(un.start), v: un.v };
+    if (WORLD.size) $('world').hidden = false; else WORLD = null; }
+  if (!WORLD) document.querySelector('nav a[href="#world"]').hidden = true;
   if (!PRES) document.querySelector('[data-k=floor] [data-v=party]').hidden = true;
   if (!SY) document.querySelectorAll('[data-v=pop],[data-v=gdp],[data-v=percap],[data-v=pergdp]').forEach(b => { b.hidden = true; });
   if (!PRES && !SY) document.querySelector('[data-k=floor]').hidden = true;
@@ -842,7 +1015,7 @@ Promise.all([need('data/notices.json'), need('data/meta.json'), maybe('data/clus
 
   document.querySelectorAll('.seg button').forEach(b => { b.onclick = () => {
     const k = b.parentNode.dataset.k, o = { [k]: b.dataset.v };
-    if (k === 'group') { o.sector = ''; o.company = ''; }
+    if (k === 'group') { o.sector = ''; o.company = ''; if (WORLD) WORLD.forEach(c => { c._s = null; }); }
     if (k === 'playMode' && windowed()) { o.from = b.dataset.v === 'year' ? S.to : Y0; }
     set(o);
   }; });

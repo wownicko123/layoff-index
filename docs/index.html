@@ -8,14 +8,14 @@
 <meta name="description" content="US layoff notices for tech and finance since 1988, set against hiring, share prices and credit. Refreshed weekly.">
 <meta name="theme-color" content="#04050b">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' fill='%2304050b'/%3E%3Cpath d='M5 21 11 8 19 18 23 6' fill='none' stroke='%23d9b25f' stroke-width='1.6'/%3E%3Cg fill='%23d9b25f'%3E%3Ccircle cx='5' cy='21' r='2.4'/%3E%3Ccircle cx='11' cy='8' r='2.4'/%3E%3Ccircle cx='19' cy='18' r='2.4'/%3E%3Ccircle cx='23' cy='6' r='2.4'/%3E%3C/g%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/site.css?v=20261222-4">
+<link rel="stylesheet" href="css/site.css?v=20261222-5">
 </head>
 <body>
 <canvas id="sky" aria-hidden="true"></canvas><div class="shade"></div>
 
 <header class="top"><div class="wrap">
   <a class="brand" href="#top"><svg viewBox="0 0 28 28" width="28" height="28" aria-hidden="true"><path d="M5 21 11 8 19 18 23 6" fill="none" stroke="currentColor" stroke-width="1.2"/><circle cx="5" cy="21" r="2.2"/><circle cx="11" cy="8" r="2.2"/><circle cx="19" cy="18" r="2.2"/><circle cx="23" cy="6" r="2.2"/></svg>Hire/Fire index</a>
-  <nav aria-label="Sections"><a href="#power">Upper hand</a><a href="#history">History</a><a href="#pairs">Markets</a><a href="#filings">Money</a><a href="#hiring">Hiring</a><a href="#cube">Cube</a><a href="#shapes">Surfaces</a><a href="#clusters">Clusters</a><a href="#notices">Notices</a><a href="#sources">Sources</a></nav>
+  <nav aria-label="Sections"><a href="#power">Upper hand</a><a href="#history">History</a><a href="#pairs">Markets</a><a href="#filings">Money</a><a href="#hiring">Hiring</a><a href="#cube">Cube</a><a href="#world">World</a><a href="#shapes">Surfaces</a><a href="#clusters">Clusters</a><a href="#notices">Notices</a><a href="#sources">Sources</a></nav>
   <button class="sound" id="soundBtn" type="button" aria-pressed="false" title="Play background music"><span class="sound-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="sound-label" id="soundLabel">Sound off</span></button>
 </div></header>
 
@@ -99,7 +99,7 @@
     <div class="seg" role="group" aria-label="How to compare" data-k="pairView"><button data-v="lines">Side by side</button><button data-v="ratio">One divided by the other</button></div>
   </div>
   <div class="plot" id="pPair" style="height:400px"></div>
-  <p class="note" id="pairnote"></p>
+  <p class="msg" id="pairnote"></p>
   <div class="two">
     <div><h3>Which moves first</h3><div class="plot" id="pLag" style="height:320px"></div></div>
     <div><h3>The path through time</h3><div class="plot" id="pPath" style="height:320px"></div></div>
@@ -146,7 +146,7 @@
     <div class="row"><label class="lab"><span id="reglab">Sector</span><select id="regsel"></select></label></div>
     <p>One bubble for each year, sized by the workers given notice. Right means the companies' revenue grew, up means their capital spending grew. Gold bubbles are heavy layoff years with both still growing.</p>
     <div class="plot" id="pQuad" style="height:460px"></div>
-    <p class="note" id="regnote"></p>
+    <p class="msg" id="regnote"></p>
     <h3>Every group, year by year</h3>
     <div class="plot" id="pStrip" style="height:340px"></div>
     <p class="key" id="stripkey"></p>
@@ -185,6 +185,19 @@
   <div class="row"><div class="seg" role="group" aria-label="Height shows" data-k="prismBy"><button data-v="workers">Workers</button><button data-v="percap">Per 100,000 residents</button><button data-v="pergdp">Per $bn of GDP</button></div></div>
   <div class="plot fit" id="pPrism" style="height:540px"></div>
   <p class="note" id="prismnote"></p>
+</section>
+
+<section class="panel" id="world" hidden>
+  <h2>The world</h2>
+  <p>No other country publishes layoff notices the way US states do, so there is no worldwide count of layoffs to map. This view uses two measures that do compare across borders: the unemployment rate for the firing side and job postings for the hiring side, with the balance between them. It follows the player.</p>
+  <div class="row">
+    <div class="seg" role="group" aria-label="Measure" data-k="worldBy"><button data-v="unemp">Unemployment rate</button><button data-v="uchg">Change over a year</button><button data-v="posts">Job postings</button><button data-v="balance">Hire/fire balance</button></div>
+    <div class="seg" role="group" aria-label="View" data-k="worldView"><button data-v="flat">Flat map</button><button data-v="globe">Globe</button><button data-v="cube">Cube through time</button></div>
+  </div>
+  <div class="plot fit" id="pWorld" style="height:600px"></div>
+  <p class="note" id="worldnote"></p>
+  <h3 id="worldlinestitle">Country by country</h3>
+  <div class="plot" id="pWorldLines" style="height:440px"></div>
 </section>
 
 <section class="panel" id="shapes">
@@ -229,9 +242,10 @@
     <li>Small cuts, buyouts and cuts spread across sites often need no notice, so totals are a floor.</li>
     <li>Links between layoffs and markets are correlations over a few cycles. They describe what happened and do not show cause.</li>
     <li>Hiring, market and filings figures are for whole industries or whole companies, not only the sites in the notices.</li>
+    <li>The world view has no layoff counts, because only the US publishes notices like these. It uses unemployment rates for about forty countries and job postings for ten.</li>
     <li>The cube's map colours show which party's candidate won each state in the latest presidential election up to the year in view. Maine and Nebraska split their electors; the statewide winner is shown.</li>
   </ul>
-  <p id="credits">Notices: <a href="https://github.com/kadoa-org/layoffs-tracker" target="_blank" rel="noopener">Kadoa US Layoffs Tracker</a> (MIT), collected from state websites. Job postings: <a href="https://github.com/hiring-lab/job_postings_tracker" target="_blank" rel="noopener">Indeed Hiring Lab</a> (CC BY 4.0). Markets, credit, jobs and the hiring survey: <a href="https://fred.stlouisfed.org/" target="_blank" rel="noopener">FRED</a>, Federal Reserve Bank of St. Louis, with the US Bureau of Labor Statistics. S&amp;P 500: Robert Shiller. Company figures: SEC EDGAR. State population and GDP: US Census Bureau and Bureau of Economic Analysis, through FRED. Presidential results by state: <a href="https://electionlab.mit.edu/data" target="_blank" rel="noopener">MIT Election Data and Science Lab</a> for 1988 to 2020, and <a href="https://github.com/tonmcg/US_County_Level_Election_Results_08-24" target="_blank" rel="noopener">county returns collected by Tony McGovern</a> for 2024. Music: Skrillex, Summit (feat. Ellie Goulding), SHEXPIR remix; SHEXPIR, ID 4.</p>
+  <p id="credits">Notices: <a href="https://github.com/kadoa-org/layoffs-tracker" target="_blank" rel="noopener">Kadoa US Layoffs Tracker</a> (MIT), collected from state websites. Job postings: <a href="https://github.com/hiring-lab/job_postings_tracker" target="_blank" rel="noopener">Indeed Hiring Lab</a> (CC BY 4.0). Markets, credit, jobs and the hiring survey: <a href="https://fred.stlouisfed.org/" target="_blank" rel="noopener">FRED</a>, Federal Reserve Bank of St. Louis, with the US Bureau of Labor Statistics. S&amp;P 500: Robert Shiller. Company figures: SEC EDGAR. State population and GDP: US Census Bureau and Bureau of Economic Analysis, through FRED. Unemployment by country: OECD, through FRED. Job postings by country: Indeed Hiring Lab. Presidential results by state: <a href="https://electionlab.mit.edu/data" target="_blank" rel="noopener">MIT Election Data and Science Lab</a> for 1988 to 2020, and <a href="https://github.com/tonmcg/US_County_Level_Election_Results_08-24" target="_blank" rel="noopener">county returns collected by Tony McGovern</a> for 2024. Music: Skrillex, Summit (feat. Ellie Goulding), SHEXPIR remix; SHEXPIR, ID 4.</p>
   <details><summary>Official notice page for every state</summary><div class="scroll" style="margin-top:12px"><table><thead><tr><th>State</th><th>Status</th><th>Records from</th><th>Latest notice</th><th>Official page</th></tr></thead><tbody id="srows"></tbody></table></div></details>
 </section>
 
@@ -239,8 +253,8 @@
 <footer><div class="wrap"><span id="foot">Hire/Fire index. Check the state's own page before relying on any one notice.</span> <a href="https://wownicko123.github.io/#projects">More projects by Nick Gardner</a></div></footer>
 
 <script src="plotly.min.js"></script>
-<script src="js/background.js?v=20261222-4"></script>
-<script src="js/sound.js?v=20261222-4"></script>
-<script src="js/app.js?v=20261222-4"></script>
+<script src="js/background.js?v=20261222-5"></script>
+<script src="js/sound.js?v=20261222-5"></script>
+<script src="js/app.js?v=20261222-5"></script>
 </body>
 </html>

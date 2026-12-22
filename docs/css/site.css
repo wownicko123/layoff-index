@@ -118,3 +118,5 @@ footer{border-top:1px solid var(--line);margin-top:64px;padding-block:24px;font-
 .key i{display:inline-block;width:11px;height:11px;margin:0 6px 0 14px;vertical-align:-1px}
 @media (max-width:1340px){nav{gap:15px}nav a{font-size:14px}}
 .sub{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.msg{border-left:2px solid var(--lamp);background:rgba(125,146,255,.07);padding:10px 14px;color:var(--ice)!important;font-size:15px!important;max-width:none!important}
+.msg::before{content:"Key message";display:block;font:600 11px/1.6 var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--lamp)}

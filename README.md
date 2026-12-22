@@ -17,6 +17,8 @@ The page is static. `docs/index.html` loads its stylesheet and scripts with a `?
 - Company filings added up by sector or by layoff cluster: debt raised, shares issued, capital spending, buybacks, cash and revenue, in dollars or as a share of revenue.
 - "Pivot or pullback?": layoffs measured against job postings, hires, share prices and borrowing, and each year sorted by whether sales and investment were still growing.
 - State maps: workers, workers for every 100,000 residents or $bn of GDP, and layoffs divided by job postings. A space-time cube whose floor can show each state's presidential vote, population or GDP for the year in view, and a 3D map where states rise with their layoffs.
+- The world: unemployment rates for about 30 countries and job postings for ten, as a flat map, a globe or a cube through time. Only the US publishes layoff notices, so the world view has no layoff counts.
+- A key message under each chart, worked out from whatever is in view.
 - Job postings by role family, a cross-tab explorer (3D surface, heat map, tree map) and company clusters.
 - Every notice in a searchable table, with a link to the state's copy of the letter where one exists.
 
@@ -26,7 +28,7 @@ The page is static. `docs/index.html` loads its stylesheet and scripts with a `?
 
 1. Clones the two source repositories (state notices and job postings).
 2. `pipeline/build.py` sorts employers into sectors, removes duplicates, groups companies into clusters and writes `notices.json`, `meta.json`, `companies.json`, `clusters.json` and `hiring.json`.
-3. `pipeline/fetch_markets.py` downloads the market, credit, jobs and hiring-survey series (`markets.json`), each state's population and GDP by year (`stateyear.json`) and, if a contact is set, company filings (`filings.json`).
+3. `pipeline/fetch_markets.py` downloads the market, credit, jobs and hiring-survey series (`markets.json`), each state's population and GDP by year (`stateyear.json`), unemployment rates by country (`world.json`) and, if a contact is set, company filings (`filings.json`).
 4. Commits `docs/data/` if anything changed. The build refuses to publish if the number of notices drops by more than a tenth, which would mean a source broke.
 
 ### Company filings
@@ -71,6 +73,9 @@ python -m http.server --directory docs 8000
 | S&P 500 | Robert Shiller's data, via [datasets/s-and-p-500](https://github.com/datasets/s-and-p-500) | Public domain dedication |
 | Company filings | SEC EDGAR | Public |
 | State population and GDP | US Census Bureau and Bureau of Economic Analysis, through FRED | See each series on FRED |
+| Unemployment by country | OECD monthly rates, through FRED; the US uses its own official rate | See each series on FRED |
+| Job postings by country | [Indeed Hiring Lab job postings tracker](https://github.com/hiring-lab/job_postings_tracker) | CC BY 4.0 |
+| Map outlines | [sane-topojson](https://github.com/etpinard/sane-topojson), from Natural Earth | MIT |
 | Presidential results by state | [MIT Election Data and Science Lab](https://electionlab.mit.edu/data), U.S. President 1976-2020, read from [Plotly's copy](https://github.com/plotly/Figure-Friday); 2024 from [county returns collected by Tony McGovern](https://github.com/tonmcg/US_County_Level_Election_Results_08-24) | See each source for its terms |
 | Music | Skrillex, Summit (feat. Ellie Goulding), SHEXPIR remix; SHEXPIR, ID 4 | Licensed to the site owner |
 | Charts | [Plotly.js](https://plotly.com/javascript/) | MIT |
@@ -85,4 +90,5 @@ python -m http.server --directory docs 8000
 - Filing figures are for whole companies worldwide and their financial years. Sector and cluster totals step up when a company first reports, so the share-of-revenue view is the like-for-like one. Revenue is not adjusted for inflation.
 - The pivot-or-pullback labels are a rule of thumb: a heavy layoff year with revenue and capital spending both rising is marked as cutting while investing. The filings do not say what the spending is for.
 - State GDP on today's definitions starts in 1997 and is at each year's prices. State job postings start in 2020 and cover all kinds of work.
+- The world view compares unemployment and job postings, not layoffs. Countries report a month or more late, so each shows its latest figure from the past six months; countries with only quarterly figures, such as Switzerland and New Zealand, are left out. Software and banking postings exist for six countries.
 - The vote colours on the cube are context. Nothing here tests whether a state's politics bears on its layoffs.

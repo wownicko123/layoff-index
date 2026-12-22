@@ -22,6 +22,7 @@ import io
 import json
 import os
 import time
+import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
@@ -73,6 +74,11 @@ def get(url, headers, tries=3):
     for i in range(tries):
         try:
             return urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=40).read()
+        except urllib.error.HTTPError as e:
+            if e.code == 404:  # the address is wrong, so asking again will not help
+                raise
+            err = e
+            time.sleep(2 + 3 * i)
         except Exception as e:  # noqa: BLE001
             err = e
             time.sleep(2 + 3 * i)
@@ -189,16 +195,17 @@ def fetch_states(old):
 
 # ---------- unemployment around the world ----------
 
-# two-letter code used in FRED's series names: (three-letter code used by the map, name)
+# two-letter code used in FRED's series names: (three-letter code used by the map, name).
+# Only countries with a monthly rate on FRED are listed; Switzerland and New Zealand, for example, report quarterly.
 COUNTRIES = {
     "AU": ("AUS", "Australia"), "AT": ("AUT", "Austria"), "BE": ("BEL", "Belgium"), "BR": ("BRA", "Brazil"), "CA": ("CAN", "Canada"),
-    "CL": ("CHL", "Chile"), "CO": ("COL", "Colombia"), "CR": ("CRI", "Costa Rica"), "CZ": ("CZE", "Czechia"), "DK": ("DNK", "Denmark"),
+    "CL": ("CHL", "Chile"), "CZ": ("CZE", "Czechia"), "DK": ("DNK", "Denmark"),
     "EE": ("EST", "Estonia"), "FI": ("FIN", "Finland"), "FR": ("FRA", "France"), "DE": ("DEU", "Germany"), "GR": ("GRC", "Greece"),
     "HU": ("HUN", "Hungary"), "IS": ("ISL", "Iceland"), "IE": ("IRL", "Ireland"), "IL": ("ISR", "Israel"), "IT": ("ITA", "Italy"),
-    "JP": ("JPN", "Japan"), "KR": ("KOR", "South Korea"), "LV": ("LVA", "Latvia"), "LT": ("LTU", "Lithuania"), "LU": ("LUX", "Luxembourg"),
-    "MX": ("MEX", "Mexico"), "NL": ("NLD", "Netherlands"), "NZ": ("NZL", "New Zealand"), "NO": ("NOR", "Norway"), "PL": ("POL", "Poland"),
-    "PT": ("PRT", "Portugal"), "RU": ("RUS", "Russia"), "SK": ("SVK", "Slovakia"), "SI": ("SVN", "Slovenia"), "ZA": ("ZAF", "South Africa"),
-    "ES": ("ESP", "Spain"), "SE": ("SWE", "Sweden"), "CH": ("CHE", "Switzerland"), "TR": ("TUR", "Turkey"), "GB": ("GBR", "United Kingdom"),
+    "JP": ("JPN", "Japan"), "KR": ("KOR", "South Korea"), "LU": ("LUX", "Luxembourg"),
+    "MX": ("MEX", "Mexico"), "NL": ("NLD", "Netherlands"), "NO": ("NOR", "Norway"), "PL": ("POL", "Poland"),
+    "PT": ("PRT", "Portugal"), "SK": ("SVK", "Slovakia"), "SI": ("SVN", "Slovenia"),
+    "ES": ("ESP", "Spain"), "SE": ("SWE", "Sweden"), "TR": ("TUR", "Turkey"), "GB": ("GBR", "United Kingdom"),
     "US": ("USA", "United States"),
 }
 # FRED carries the OECD's monthly rate under one of these names, depending on the country.
@@ -210,7 +217,7 @@ def fetch_world(old):
     def one(item):
         cc, (iso3, name) = item
         errs = []
-        for pattern in RATE_IDS:
+        for pattern in (("UNRATE",) if cc == "US" else RATE_IDS):  # the OECD's copy of the US rate runs late, so use the official one
             sid = pattern.format(cc)
             try:
                 start, v = monthly([(d, x) for d, x in fred(sid) if d[:7] >= "1988-01"])
