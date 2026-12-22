@@ -291,12 +291,13 @@ def build_hiring(indeed):
         return x.groupby("state").indeed_job_postings_index.mean()
 
     now, ago = window(end), window(end - pd.DateOffset(years=1))
+    yearly = st.assign(y=st.date.dt.year).groupby(["state", "y"]).indeed_job_postings_index.mean()      # average index for each year, from 2020
     num = lambda v: None if pd.isna(v) else round(float(v), 1)
     out = [dict(k="info", asof=str(s.date.max()), months=months, all=[num(v) for v in a])]
     for name in piv.columns:
         out.append(dict(k="role", name=name, titles=titles.get(name, ""), v=[num(v) for v in piv[name]]))
     for code in now.index:
-        out.append(dict(k="state", code=code.upper(), now=num(now[code]), ago=num(ago.get(code))))
+        out.append(dict(k="state", code=code.upper(), now=num(now[code]), ago=num(ago.get(code)), yr={int(y): num(v) for y, v in yearly[code].items()}))
     return out
 
 
