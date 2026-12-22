@@ -8,7 +8,7 @@
 <meta name="description" content="US layoff notices for tech and finance since 1988, set against hiring, share prices and credit. Refreshed weekly.">
 <meta name="theme-color" content="#04050b">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' fill='%2304050b'/%3E%3Cpath d='M5 21 11 8 19 18 23 6' fill='none' stroke='%23d9b25f' stroke-width='1.6'/%3E%3Cg fill='%23d9b25f'%3E%3Ccircle cx='5' cy='21' r='2.4'/%3E%3Ccircle cx='11' cy='8' r='2.4'/%3E%3Ccircle cx='19' cy='18' r='2.4'/%3E%3Ccircle cx='23' cy='6' r='2.4'/%3E%3C/g%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/site.css?v=20261222-3">
+<link rel="stylesheet" href="css/site.css?v=20261222-4">
 </head>
 <body>
 <canvas id="sky" aria-hidden="true"></canvas><div class="shade"></div>
@@ -110,7 +110,7 @@
   <h2>Every pair at once</h2>
   <p id="matrixnote">Each cell is the strongest link between two measures within a year either way. Blue means they move together, red means opposite. Click a cell to open that pair above.</p>
   <div class="row"><div class="seg" role="group" aria-label="Matrix shows" data-k="mx"><button data-v="markets">Against markets</button><button data-v="sectors">Sector against sector</button><button data-v="surface">Lead and lag surface</button></div></div>
-  <div class="plot" id="pMatrix" style="height:520px"></div>
+  <div class="plot fit" id="pMatrix" style="height:520px"></div>
 </section>
 
 <section class="panel" id="filings" hidden>
@@ -172,9 +172,9 @@
 
 <section class="panel" id="cube">
   <h2>Space-time cube</h2>
-  <p>The map lies flat and time rises through it. Each bubble is one state in one year, sized by workers and coloured by sector. The map underneath can show how each state voted for president, its population or its GDP at the year in view, so it changes as the player moves. Hover a state's dot for its figures. Drag to turn it, scroll to zoom.</p>
-  <div class="row"><div class="seg" role="group" aria-label="Map colours" data-k="floor"><button data-v="party">Presidential vote</button><button data-v="pop">Population</button><button data-v="gdp">GDP</button><button data-v="plain">Plain map</button></div></div>
-  <div class="plot" id="pCube" style="height:660px"></div>
+  <p>The map lies flat and time rises through it. Each bubble is one state in one year, sized by workers and coloured by sector. The map underneath can show how each state voted for president, its population or its GDP at the year in view, so it changes as the player moves. Hover a state's dot for its figures. Pick a view, or drag to turn it and scroll to zoom. The map just below shows the same ground with height instead of time.</p>
+  <div class="row"><div class="seg" role="group" aria-label="Map colours" data-k="floor"><button data-v="party">Presidential vote</button><button data-v="pop">Population</button><button data-v="gdp">GDP</button><button data-v="plain">Plain map</button></div><div class="seg" role="group" aria-label="View" data-k="cubeView"><button data-v="angle">Angled</button><button data-v="above">Whole map from above</button><button data-v="side">Time from the side</button></div></div>
+  <div class="plot fit" id="pCube" style="height:660px"></div>
   <p class="key" id="cubekey"></p>
   <p class="note">The vote colours are there for context. Nothing on this page tests whether a state's politics has any bearing on its layoffs.</p>
 </section>
@@ -183,7 +183,7 @@
   <h2>The map as a landscape</h2>
   <p>The geographic view of the surface below: the states themselves rise and fall with the workers given notice, and follow the player. Drag to turn it, scroll to zoom.</p>
   <div class="row"><div class="seg" role="group" aria-label="Height shows" data-k="prismBy"><button data-v="workers">Workers</button><button data-v="percap">Per 100,000 residents</button><button data-v="pergdp">Per $bn of GDP</button></div></div>
-  <div class="plot" id="pPrism" style="height:540px"></div>
+  <div class="plot fit" id="pPrism" style="height:540px"></div>
   <p class="note" id="prismnote"></p>
 </section>
 
@@ -195,7 +195,7 @@
     <label class="lab">Columns<select id="dimB"></select></label>
     <div class="seg" role="group" aria-label="View" data-k="view"><button data-v="surface">Surface</button><button data-v="heat">Heat map</button><button data-v="tree">Tree map</button></div>
   </div>
-  <div class="plot" id="pCross" style="height:580px"></div>
+  <div class="plot fit" id="pCross" style="height:580px"></div>
 </section>
 
 <section class="panel" id="clusters">
@@ -239,8 +239,8 @@
 <footer><div class="wrap"><span id="foot">Hire/Fire index. Check the state's own page before relying on any one notice.</span> <a href="https://wownicko123.github.io/#projects">More projects by Nick Gardner</a></div></footer>
 
 <script src="plotly.min.js"></script>
-<script src="js/background.js?v=20261222-3"></script>
-<script src="js/sound.js?v=20261222-3"></script>
-<script src="js/app.js?v=20261222-3"></script>
+<script src="js/background.js?v=20261222-4"></script>
+<script src="js/sound.js?v=20261222-4"></script>
+<script src="js/app.js?v=20261222-4"></script>
 </body>
 </html>

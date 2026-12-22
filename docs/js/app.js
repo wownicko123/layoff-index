@@ -26,7 +26,7 @@ const DIVERGE = [[0, '#e0575b'], [0.25, '#7a3440'], [0.5, '#121831'], [0.75, '#4
 const HEAT = [[0, '#1b2450'], [0.5, '#5468d6'], [0.8, '#b9a36e'], [1, '#ffe0a0']];
 
 const DEF = { group: 'Tech', sector: '', state: '', company: '', from: 1988, to: 2026, gran: 'year', like: 'all', ix: 'linear', map: 'notices', mx: 'markets', view: 'surface', playMode: 'year', speed: '2.5', floor: 'party' };
-const S = { ...DEF, cluster: null, pairA: 'N:Tech', pairB: 'NASDAQCOM', pairAuto: true, dimA: 'Year', dimB: 'Sector', filco: '', filBy: 'sector', filKey: '', filUnit: 'usd', filVar: 'capex', filLag: '0', loadDen: 'POST', pairView: 'lines', filScale: 'log', prismBy: 'workers' };
+const S = { ...DEF, cluster: null, pairA: 'N:Tech', pairB: 'NASDAQCOM', pairAuto: true, dimA: 'Year', dimB: 'Sector', filco: '', filBy: 'sector', filKey: '', filUnit: 'usd', filVar: 'capex', filLag: '0', loadDen: 'POST', pairView: 'lines', filScale: 'log', prismBy: 'workers', cubeView: 'angle' };
 let D = [], ST = [], COV = {}, ASOF = '', Y0 = 1988, Y1 = 2026, END = 0, shown = 50, HIRE = null, MK = null, CL = null, PRES = null, SY = null;
 let REC = [['1990-08', '1991-03'], ['2001-04', '2001-11'], ['2008-01', '2009-06'], ['2020-03', '2020-04']];
 const SER = new Map(), RAW = new Map(), FIL = new Map(), P = { on: false, raf: 0, reveal: false, m: 0, f: 0, last: 0 };
@@ -629,9 +629,14 @@ function pCube() {
   });
   if (windowed()) tr.push({ type: 'mesh3d', x: [-126, -65, -65, -126], y: [23, 23, 50.5, 50.5], z: [S.to + .5, S.to + .5, S.to + .5, S.to + .5], i: [0, 0], j: [1, 2], k: [2, 3], color: '#d9b25f', opacity: .1, hoverinfo: 'skip', showlegend: false });
   const flat = { visible: false, showgrid: false, zeroline: false, showbackground: false, title: { text: '' }, showticklabels: false, showspikes: false };
-  plot('pCube', tr, LAY({ margin: { l: 0, r: 0, t: 0, b: 0 }, uirevision: 'cube', legend: { orientation: 'h', x: 0, y: 1, yanchor: 'top', font: { color: '#c3c9e6' } },
-    scene: { xaxis: { ...flat, range: [-126, -65] }, yaxis: { ...flat, range: [23, 50.5] }, zaxis: { range: [base - .4, Y1 + 1], dtick: 5, tick0: 1990, tickformat: 'd', title: { text: '' }, gridcolor: '#232b4d', color: '#969fc4', showbackground: false, zeroline: false },
-      camera: { eye: { x: -0.9, y: -1.9, z: 0.75 }, center: { x: 0, y: 0, z: -0.2 } }, aspectmode: 'manual', aspectratio: { x: 1.7, y: 1, z: 1.25 } } }));
+  /* Three ways to look at it. Dragging still works; picking a view puts the camera back. */
+  const VIEW = { angle: { eye: { x: -1, y: -2.1, z: 0.82 }, center: { x: 0, y: 0, z: -0.14 } },
+    above: { eye: { x: 0, y: -0.02, z: 1.45 }, center: { x: 0, y: 0, z: 0 }, up: { x: 0, y: 1, z: 0 }, projection: { type: 'orthographic' } },
+    side: { eye: { x: 0, y: -1.9, z: 0.04 }, center: { x: 0, y: 0, z: -0.04 }, projection: { type: 'orthographic' } } };
+  const zoom = S.cubeView === 'above' ? 1.75 : S.cubeView === 'side' ? 1.3 : 1;      // the flat views are sized by the scene, not by camera distance
+  plot('pCube', tr, LAY({ margin: { l: 0, r: 0, t: 0, b: 0 }, uirevision: 'cube' + S.cubeView, legend: { orientation: 'h', x: 0, y: 1, yanchor: 'top', font: { color: '#c3c9e6' } },
+    scene: { xaxis: { ...flat, range: [-126, -65] }, yaxis: { ...flat, range: [23, 50.5] }, zaxis: { range: [base - .4, Y1 + 1], dtick: 5, tick0: 1990, tickformat: 'd', showticklabels: S.cubeView !== 'above', title: { text: '' }, gridcolor: '#232b4d', color: '#969fc4', showbackground: false, zeroline: false },
+      camera: VIEW[S.cubeView] || VIEW.angle, aspectmode: 'manual', aspectratio: { x: 1.7 * zoom, y: zoom, z: 1.25 * zoom } } }));
 }
 
 /* ---------- the map as a landscape: each state rises with its workers ---------- */
@@ -865,6 +870,12 @@ Promise.all([need('data/notices.json'), need('data/meta.json'), maybe('data/clus
   $('loadden').onchange = e => set({ loadDen: e.target.value });
   $('cards').onclick = e => { const c = e.target.closest('.card'); if (c) set({ cluster: S.cluster === +c.dataset.id ? null : +c.dataset.id }); };
 
+  let roomWas = '';
+  const room = () => { const b = $('filters'), fixed = getComputedStyle(b).position === 'sticky' ? b.offsetHeight : 0, v = Math.round(innerHeight - 60 - fixed - 16) + 'px';
+    if (v === roomWas) return;
+    roomWas = v; document.documentElement.style.setProperty('--room', v);
+    document.querySelectorAll('.plot.fit').forEach(e => { if (e.data) Plotly.Plots.resize(e); }); };
+  room(); addEventListener('resize', room); new ResizeObserver(room).observe($('filters'));
   CHARTS.forEach(c => { stale.add(c[0]); watcher.observe($(c[0])); });
   render();
   if (!calm) play();                  // start the run through time straight away, on fast
