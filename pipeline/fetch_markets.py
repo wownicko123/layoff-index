@@ -5,7 +5,7 @@ Outputs, in --out:
   markets.json  monthly series from FRED (St. Louis Fed), the S&P 500 from Robert
                 Shiller's data, and US recession dates
   filings.json  yearly figures from SEC filings for every company in the index with
-                a stock ticker: revenue, cash, debt raised, capital spending, buybacks.
+                a stock ticker: revenue, cash, debt raised, shares issued, capital spending, buybacks.
                 Only when the SEC_CONTACT environment variable holds a name and
                 email address, which the SEC requires of automated readers.
 
@@ -158,6 +158,7 @@ TAGS = {
     "rev": ["RevenueFromContractWithCustomerExcludingAssessedTax", "Revenues", "SalesRevenueNet", "RevenuesNetOfInterestExpense"],
     "capex": ["PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets"],
     "buyback": ["PaymentsForRepurchaseOfCommonStock"],
+    "issue": ["ProceedsFromIssuanceOfCommonStock", "ProceedsFromIssuanceOrSaleOfEquity", "ProceedsFromIssuanceInitialPublicOffering"],
     "debt": ["ProceedsFromIssuanceOfLongTermDebt", "ProceedsFromIssuanceOfSeniorLongTermDebt", "ProceedsFromIssuanceOfDebt",
              "ProceedsFromDebtNetOfIssuanceCosts", "ProceedsFromIssuanceOfUnsecuredDebt", "ProceedsFromNotesPayable"],
     "cash": ["CashAndCashEquivalentsAtCarryingValue", "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents", "CashAndDueFromBanks"],
