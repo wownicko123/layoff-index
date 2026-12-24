@@ -1,5 +1,7 @@
 # Hire/Fire index
 
+[![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/nickgardnei)
+
 Layoff notices that tech and finance employers filed with US states since 1988, set against hiring, job postings, share prices, interest rates, credit and company filings.
 
 The repository and web address keep the earlier name, `layoff-index`.
